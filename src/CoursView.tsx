@@ -5,6 +5,7 @@ import { fournirContexte } from './ia'
 import { programmeRevision } from './revision'
 import { QuestionsTD } from './AvancementTD'
 import { previsionsDS, resumeAvancement, synchroniserAvancement } from './suiviTD'
+import { ecouterTheme, estSombre, lireTheme } from './theme'
 
 // L'app de révision vit dans public/cours/ (fichiers statiques, même origine) : on la charge
 // dans un cadre et on lui parle directement via window.Cours (programme du jour, ouverture
@@ -14,6 +15,8 @@ type ApiCours = {
     actualiser?: () => void
     ouvrir: (it: ItemRevision) => void
     contexte: () => { vue: string; matiere: string | null; titre: string; texte: string }
+    /** Mode sombre des révisions (true = sombre). */
+    theme?: (sombre: boolean) => void
 }
 
 export default function CoursView({ actif }: { actif: boolean }) {
@@ -76,6 +79,12 @@ export default function CoursView({ actif }: { actif: boolean }) {
             .catch(() => {})
     }, [monte, version, pret])
 
+    // Même apparence que l'app (bouton 🌓 du haut).
+    useEffect(() => {
+        if (pret) api()?.theme?.(estSombre(lireTheme()))
+        return ecouterTheme((t) => api()?.theme?.(estSombre(t)))
+    }, [pret])
+
     useEffect(() => ecouter('organisateur:actualiser', () => setVersion((v) => v + 1)), [])
 
     // « Ouvrir le cours » depuis l'agenda
@@ -115,6 +124,7 @@ export default function CoursView({ actif }: { actif: boolean }) {
                         setPret(true)
                         const a = api()
                         if (a) {
+                            a.theme?.(estSombre(lireTheme()))
                             a.jour(items)
                             if (enAttente.current) {
                                 a.ouvrir(enAttente.current)

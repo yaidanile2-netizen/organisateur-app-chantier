@@ -9,6 +9,7 @@ import EtudesPlanner from './EtudesPlanner'
 import SportPlanner from './SportPlanner'
 import ChangerProgramme from './ChangerProgramme'
 import NotesRappels from './NotesRappels'
+import ChoixTheme from './ChoixTheme'
 import HistoriqueNotifs from './HistoriqueNotifs'
 import Veille from './Veille'
 import NutritionCoach from './NutritionCoach'
@@ -108,6 +109,7 @@ function App() {
                 </div>
                 <div className="topbar-droite">
                     <span className="today">{capitalize(todayLabel)}</span>
+                    <ChoixTheme />
                     <HistoriqueNotifs etatNotifs={etat} />
                 </div>
             </header>
