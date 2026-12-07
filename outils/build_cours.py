@@ -479,5 +479,59 @@ html = remplacer(html, "</style>\n</head>", """.x-fparts{display:flex;flex-wrap:
 </style>
 </head>""")
 
+# ---------- 9. Mode sombre (07/12/2026) : même choix que l'app (bouton 🌓 : Automatique / Clair / Sombre) ----------
+# La classe « sombre » sur <html> remplace les couleurs claires (jetons de la matière compris, d'où les !important
+# qui passent devant les couleurs posées par applyIdentity). Les schémas et figures restent sur une feuille claire.
+THEME_CSS = """
+/* ===== Mode sombre (07/12/2026) ===== */
+html.sombre{color-scheme:dark;
+  --paper:#0E1116!important;--card:#171B22!important;--ink:#ECE7DF!important;--muted:#A9A196!important;--faint:#7E776D!important;--line:#2B313B!important;
+  --accent:var(--accent-hi,#5AA0E0)!important;--accent-bg:color-mix(in srgb,var(--accent-hi,#5AA0E0) 20%,#171B22)!important;
+  --green:#46B97A!important;--green-bg:#15301F!important;--red:#E8695C!important;--red-bg:#3A1C18!important;--blue:#6AA6D6!important;--blue-bg:#16263A!important;
+  --hl-soft:rgba(255,215,106,.18)!important;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.35)!important}
+html.sombre body{background:var(--paper);color:var(--ink)}
+:where(html.sombre) .btn.ghost,:where(html.sombre) .opt,:where(html.sombre) .qmap button,:where(html.sombre) .flash .face,:where(html.sombre) .ficheitem,
+:where(html.sombre) .x-sub button,:where(html.sombre) .x-opt,:where(html.sombre) .x-exbox,:where(html.sombre) .x-seg button,:where(html.sombre) .x-sect,
+:where(html.sombre) .x-pt,:where(html.sombre) .x-var,:where(html.sombre) .x-lv button.chip.cur,:where(html.sombre) .x-inp input,:where(html.sombre) .x-field select,
+:where(html.sombre) .x-segw button,:where(html.sombre) .x-fparts .chip,:where(html.sombre) .x-fsv,:where(html.sombre) .x-ab,:where(html.sombre) .x-vis,:where(html.sombre) .x-form{background:var(--card)}
+:where(html.sombre) .chip,:where(html.sombre) .opt .k,:where(html.sombre) .seg,:where(html.sombre) .chip.lock{background:#252B34}
+:where(html.sombre) .chip.warn{color:#F2A66E}
+:where(html.sombre) .lbody p{color:var(--ink)}
+:where(html.sombre) .lbody th{background:#20262F}
+:where(html.sombre) .opt.sel,:where(html.sombre) .x-opt.sel{background:#232A35}
+:where(html.sombre) .seg button.on{background:#323A46;color:var(--ink)}
+:where(html.sombre) .exo-calc,:where(html.sombre) .x-corr{background:#1C2130}
+:where(html.sombre) .explain.ok{border-color:#2D5A3D}:where(html.sombre) .explain.ko{border-color:#6A2E28}
+:where(html.sombre) .explain.mid{background:#33290F;border-color:#6B5824}
+:where(html.sombre) .x-pfb.ok{color:#8FE0AE}:where(html.sombre) .x-pfb.ko{color:#F5A99F}
+:where(html.sombre) .x-mf{background:#162436;border-color:#264A6E}
+:where(html.sombre) .x-form{border-color:#264A6E}:where(html.sombre) .x-form .x-fhead{background:#162436}:where(html.sombre) .x-form .x-fmath{background:#131D2B}
+:where(html.sombre) .x-decl span{background:#20262F}
+:where(html.sombre) .x-part.lock .x-snum,:where(html.sombre) .x-switch i{background:#3A414C}
+:where(html.sombre) .x-reading{background:rgba(255,215,106,.2)!important}
+:where(html.sombre) .x-fsave input,:where(html.sombre) .x-fsearch{background:var(--card);color:var(--ink)}
+/* Schémas et figures : une feuille claire, avec les couleurs claires d'origine pour leurs traits et leurs textes */
+html.sombre :is(figure.dg,.ill-scroll,.ill,.x-fig,.x-map,.x-ab svg,.xs-svg,.lbody svg,.exo-enonce svg,.exo-step svg,.x-corr svg){background:#FBF8F2;border-radius:10px;color:#211710;
+  --paper:#F5F1EA!important;--card:#FFFFFF!important;--ink:#211710!important;--muted:#6B5C4E!important;--faint:#A6957F!important;--line:#E6E0D4!important}
+html.sombre :is(figure.dg,.ill-scroll,.ill,.x-fig,.x-map,.xs-svg) svg{background:transparent}
+html.sombre .xs-svg{padding:4px}
+"""
+THEME_HEAD = """<script>/* mode sombre : appliqué avant l'affichage (même choix que l'app) */
+(function(){try{var t=localStorage.getItem('app.theme');var s=t==='sombre'||(t!=='clair'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(s)document.documentElement.classList.add('sombre');}catch(e){}})();
+</script>
+"""
+THEME_JS = """<script>/* mode sombre piloté par l'Organisateur (window.Cours.theme) ou par le téléphone en automatique */
+(function(){var mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;var force=null;
+function lire(){try{return localStorage.getItem('app.theme')||'auto';}catch(e){return 'auto';}}
+function appliquer(s){var r=document.documentElement;r.classList.toggle('sombre',!!s);var tc=document.querySelector('meta[name="theme-color"]');if(tc&&s)tc.setAttribute('content','#0E1116');}
+function auto(){if(force!==null)return;var t=lire();appliquer(t==='sombre'||(t!=='clair'&&mq&&mq.matches));}
+if(window.Cours)window.Cours.theme=function(s){force=!!s;appliquer(force);};
+if(mq&&mq.addEventListener)mq.addEventListener('change',auto);
+window.addEventListener('storage',function(e){if(e.key==='app.theme'){force=null;auto();}});auto();})();
+</script>
+"""
+html = remplacer(html, "</style>\n</head>", THEME_CSS + "</style>\n" + THEME_HEAD + "</head>")
+html = remplacer(html, "</body>", THEME_JS + "</body>")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
