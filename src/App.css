@@ -1977,3 +1977,11 @@
   .day-trou span { border-left-color: #3a3a3f; }
 }
 .sem-jour .sem-tete { height: 36px; box-sizing: border-box; justify-content: center; flex: 0 0 auto; }
+
+/* Calendrier : dernière version affichée tout de suite, mise à jour discrète (08/12/2026) */
+.day-maj-tourne { font-size: 11px; color: #9ca3af; }
+.day-maj { margin: 0 0 8px; font-size: 12.5px; color: #92400e; background: #fffbeb; border-radius: 10px; padding: 6px 10px; }
+@media (prefers-color-scheme: dark) {
+  .day-maj-tourne { color: #6b7280; }
+  .day-maj { color: #fcd34d; background: #2a2210; }
+}

@@ -8,7 +8,7 @@ import { BoutonRepli } from './Repliable'
 import { useRepli } from './repli'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import './muscu.css'
-import { envoyerMuscu, getCoursEntre, getTachesEntre, modifierTache, type EtatMuscu, type ExoFait, type Ressenti, type SeanceFaite, type Tache } from './api'
+import { envoyerMuscu, getCoursEntre, getTachesEntre, modifierTache, tachesEnCache, type EtatMuscu, type ExoFait, type Ressenti, type SeanceFaite, type Tache } from './api'
 import ProfilMuscu from './ProfilMuscu'
 import ProgressionMuscu from './ProgressionMuscu'
 import { enregistrerProfil, lireProfil, recommandation, type Profil } from './profil'
@@ -231,11 +231,13 @@ export default function MuscuView() {
     }, [lundi])
 
     async function chargerSemaine(choisirProchaine = false) {
-        setChargement(true)
+        const garder = (l: Tache[]) => l.filter((x) => x.description?.includes(MARQUEUR) && x.statut !== 'annule').sort((a, b) => (a.date_debut || '').localeCompare(b.date_debut || ''))
+        // Dernière version connue de la semaine tout de suite, puis la mise à jour.
+        const enCache = tachesEnCache(lundi, dimanche)
+        if (enCache) setTaches(garder(enCache))
+        setChargement(!enCache)
         try {
-            const t = (await getTachesEntre(lundi, dimanche))
-                .filter((x) => x.description?.includes(MARQUEUR) && x.statut !== 'annule')
-                .sort((a, b) => (a.date_debut || '').localeCompare(b.date_debut || ''))
+            const t = garder(await getTachesEntre(lundi, dimanche))
             setTaches(t)
             if (choisirProchaine) {
                 const prochaine = t.find((x) => x.statut !== 'fait' && new Date(x.date_fin || x.date_debut || 0) >= new Date())
@@ -243,7 +245,7 @@ export default function MuscuView() {
                 if (c) setCode(c)
             }
         } catch {
-            setTaches([])
+            if (!enCache) setTaches([])
         } finally {
             setChargement(false)
         }

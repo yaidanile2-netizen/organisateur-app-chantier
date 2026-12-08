@@ -2,7 +2,7 @@
 // qui déclenchent une notification). Les rappels créés par l'assistant IA apparaissent aussi ici.
 import { useCallback, useEffect, useState } from 'react'
 import Repliable from './Repliable'
-import { creerTache, getTachesEntre, modifierTache, supprimerTache, type Tache } from './api'
+import { creerTache, getTachesEntre, modifierTache, supprimerTache, tachesEnCache, type Tache } from './api'
 import { MARQUEUR_ETUDE } from './etudes'
 import { ecouter, emettre } from './evenements'
 import { MARQUEUR_RAPPEL, ajouterNote, basculerNote, stockNotes, supprimerNote, type Note } from './notes'
@@ -35,6 +35,12 @@ export default function NotesRappels({ version, onChange }: { version: number; o
     const [voirPasses, setVoirPasses] = useState(false)
 
     const charger = useCallback(async () => {
+        // Dernière version connue d'abord (à un jour près), puis la mise à jour.
+        const enCache = tachesEnCache(new Date(Date.now() - 7 * JOUR), new Date(Date.now() + 90 * JOUR), 2 * JOUR)
+        if (enCache) {
+            setRappels(enCache.filter(estRappel).sort((a, b) => (a.date_debut || '').localeCompare(b.date_debut || '')))
+            setChargement(false)
+        }
         try {
             const t = await getTachesEntre(new Date(Date.now() - 7 * JOUR), new Date(Date.now() + 90 * JOUR))
             setRappels(t.filter(estRappel).sort((a, b) => (a.date_debut || '').localeCompare(b.date_debut || '')))

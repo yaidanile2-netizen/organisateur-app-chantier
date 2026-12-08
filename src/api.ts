@@ -80,6 +80,71 @@ function dansIntervalle(iso: string | null, debut: string, fin: string): boolean
     return t >= new Date(debut).getTime() && t <= new Date(fin).getTime()
 }
 
+// ---------- Dernière version connue (08/12/2026) ----------
+// Le calendrier s'affiche tout de suite avec ce qu'on a déjà reçu, puis se met à jour quand le réseau répond.
+// On garde les tâches et les cours par période chargée (la plus récente remplace l'ancienne), 4 mois autour d'aujourd'hui.
+type CachePlages<T> = { items: T[]; plages: [number, number][] }
+const JOUR_MS = 24 * 3600 * 1000
+
+function lireCachePlages<T>(cle: string): CachePlages<T> {
+    try {
+        const v = JSON.parse(localStorage.getItem(cle) || 'null') as CachePlages<T> | null
+        if (v && Array.isArray(v.items) && Array.isArray(v.plages)) return v
+    } catch {
+        // cache illisible
+    }
+    return { items: [], plages: [] }
+}
+
+function garderEnCache<T>(cle: string, debut: string, fin: string, items: T[], dateDe: (x: T) => string | null) {
+    const d = new Date(debut).getTime()
+    const f = new Date(fin).getTime()
+    const min = Date.now() - 60 * JOUR_MS
+    const max = Date.now() + 120 * JOUR_MS
+    const c = lireCachePlages<T>(cle)
+    const dans = (x: T) => {
+        const t = new Date(dateDe(x) ?? 0).getTime()
+        return t >= d && t <= f
+    }
+    const garder = (x: T) => {
+        const t = new Date(dateDe(x) ?? 0).getTime()
+        return t >= min && t <= max
+    }
+    c.items = [...c.items.filter((x) => !dans(x)), ...items.filter(dans)].filter(garder)
+    c.plages = [...c.plages.filter(([a, b]) => b >= min && a <= max && !(a >= d && b <= f)), [d, f] as [number, number]].slice(-40)
+    try {
+        localStorage.setItem(cle, JSON.stringify(c))
+    } catch {
+        // stockage plein : tant pis pour le cache
+    }
+}
+
+function lireEnCache<T>(cle: string, debutPeriode: Date, finPeriode: Date, dateDe: (x: T) => string | null, tolerance = 0): T[] | null {
+    const d = debutPeriode.getTime()
+    const f = finPeriode.getTime()
+    const c = lireCachePlages<T>(cle)
+    if (!c.plages.some(([a, b]) => a <= d + tolerance && b >= f - tolerance)) return null
+    return c.items.filter((x) => {
+        const t = new Date(dateDe(x) ?? 0).getTime()
+        return t >= d && t <= f
+    })
+}
+
+const CACHE_TACHES = 'cache.taches'
+const CACHE_COURS = 'cache.cours'
+const CACHE_CATEGORIES = 'cache.categories'
+
+/** Les tâches déjà reçues pour cette période (null si elle n'a jamais été chargée). */
+export const tachesEnCache = (debut: Date, fin: Date, tolerance = 0) => lireEnCache<Tache>(CACHE_TACHES, debut, fin, (t) => t.date_debut, tolerance)
+export const coursEnCache = (debut: Date, fin: Date) => lireEnCache<Cours>(CACHE_COURS, debut, fin, (c) => c.date_debut)
+export function categoriesEnCache(): Categorie[] | null {
+    try {
+        return JSON.parse(localStorage.getItem(CACHE_CATEGORIES) || 'null') as Categorie[] | null
+    } catch {
+        return null
+    }
+}
+
 export async function getTachesEntre(debutPeriode: Date, finPeriode: Date): Promise<Tache[]> {
     const debut = debutPeriode.toISOString()
     const fin = finPeriode.toISOString()
@@ -88,7 +153,9 @@ export async function getTachesEntre(debutPeriode: Date, finPeriode: Date): Prom
     const taches = await lireJson<Tache[]>(res, 'Impossible de charger les tâches', [])
     // Filet de sécurité : on ne garde que les tâches de la période, même si le
     // webhook renvoie plus large.
-    return taches.filter((t) => dansIntervalle(t.date_debut, debut, fin))
+    const dedans = taches.filter((t) => dansIntervalle(t.date_debut, debut, fin))
+    garderEnCache(CACHE_TACHES, debut, fin, dedans, (t) => t.date_debut)
+    return dedans
 }
 
 export async function getCoursEntre(debutPeriode: Date, finPeriode: Date): Promise<Cours[]> {
@@ -97,7 +164,9 @@ export async function getCoursEntre(debutPeriode: Date, finPeriode: Date): Promi
     const url = `${BASE_URL}/cours?debut=${encodeURIComponent(debut)}&fin=${encodeURIComponent(fin)}`
     const res = await fetch(url)
     const cours = await lireJson<Cours[]>(res, 'Impossible de charger les cours', [])
-    return cours.filter((c) => dansIntervalle(c.date_debut, debut, fin))
+    const dedans = cours.filter((c) => dansIntervalle(c.date_debut, debut, fin))
+    garderEnCache(CACHE_COURS, debut, fin, dedans, (c) => c.date_debut)
+    return dedans
 }
 
 export async function getTaches(date: Date): Promise<Tache[]> {
@@ -112,7 +181,13 @@ export async function getCours(date: Date): Promise<Cours[]> {
 
 export async function getCategories(): Promise<Categorie[]> {
     const res = await fetch(`${BASE_URL}/categories`)
-    return lireJson<Categorie[]>(res, 'Impossible de charger les catégories', [])
+    const cat = await lireJson<Categorie[]>(res, 'Impossible de charger les catégories', [])
+    try {
+        localStorage.setItem(CACHE_CATEGORIES, JSON.stringify(cat))
+    } catch {
+        // stockage plein
+    }
+    return cat
 }
 
 export async function creerTache(data: NouvelleTache): Promise<Tache> {

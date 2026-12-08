@@ -4,11 +4,14 @@ import { useRepli } from './repli'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
     creerTache,
+    categoriesEnCache,
+    coursEnCache,
     getCategories,
     getCoursEntre,
     getTachesEntre,
     modifierTache,
     supprimerTache,
+    tachesEnCache,
     type Categorie,
     type Cours,
     type ModificationTache,
@@ -112,6 +115,15 @@ function journeeDeCours(items: Item[]): { debut: Date; fin: Date; pauses: { de: 
     return { debut: cours[0].debut!, fin, pauses }
 }
 
+/** Lundi 0h et dimanche 23h59 de la semaine d'un jour (la période chargée par le calendrier). */
+function bornesDe(jour: Date): [Date, Date] {
+    const lundi = debutDeSemaine(jour)
+    const dimanche = new Date(lundi)
+    dimanche.setDate(lundi.getDate() + 6)
+    dimanche.setHours(23, 59, 59, 999)
+    return [lundi, dimanche]
+}
+
 function estAujourdhui(date: Date): boolean {
     const auj = new Date()
     return (
@@ -123,10 +135,12 @@ function estAujourdhui(date: Date): boolean {
 
 export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?: number; onVoirSeance?: () => void }) {
     const [date, setDate] = useState(() => new Date())
-    const [taches, setTaches] = useState<Tache[]>([])
-    const [cours, setCours] = useState<Cours[]>([])
-    const [categories, setCategories] = useState<Categorie[]>([])
-    const [chargement, setChargement] = useState(true)
+    // Dernière version connue de la semaine, affichée tout de suite ; le réseau la met à jour ensuite.
+    const [taches, setTaches] = useState<Tache[]>(() => tachesEnCache(...bornesDe(new Date())) ?? [])
+    const [cours, setCours] = useState<Cours[]>(() => coursEnCache(...bornesDe(new Date())) ?? [])
+    const [categories, setCategories] = useState<Categorie[]>(() => categoriesEnCache() ?? [])
+    const [chargement, setChargement] = useState(() => !(tachesEnCache(...bornesDe(new Date())) && coursEnCache(...bornesDe(new Date()))))
+    const [maj, setMaj] = useState(false)
     const [erreur, setErreur] = useState<string | null>(null)
     // Changements de programme (bandeau du jour, cours barrés) : on se remet à jour quand ils changent.
     const [, setVersionJours] = useState(0)
@@ -141,20 +155,28 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
     const lundi = useMemo(() => new Date(cleSemaine), [cleSemaine])
 
     async function recharger() {
-        setChargement(true)
         setErreur(null)
+        const [, dimanche] = bornesDe(lundi)
+        const tc = tachesEnCache(lundi, dimanche)
+        const cc = coursEnCache(lundi, dimanche)
+        const enCache = !!(tc && cc)
+        if (enCache) {
+            setTaches(tc)
+            setCours(cc)
+        }
+        setChargement(!enCache)
+        setMaj(true)
         try {
-            const dimanche = new Date(lundi)
-            dimanche.setDate(lundi.getDate() + 6)
-            dimanche.setHours(23, 59, 59, 999)
             const [t, c, cat] = await Promise.all([getTachesEntre(lundi, dimanche), getCoursEntre(lundi, dimanche), getCategories()])
             setTaches(t)
             setCours(c)
             setCategories(cat)
         } catch (err) {
-            setErreur(err instanceof Error ? err.message : 'Erreur de chargement.')
+            // Avec la dernière version affichée, on le dit discrètement au lieu de tout cacher.
+            setErreur(enCache ? 'hors-ligne' : err instanceof Error ? err.message : 'Erreur de chargement.')
         } finally {
             setChargement(false)
+            setMaj(false)
         }
     }
 
@@ -257,6 +279,11 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                             {items.length === 0 ? 'Rien de prévu' : `${items.length} élément${items.length > 1 ? 's' : ''}`}
                         </span>
                     )}
+                    {maj && !chargement && (
+                        <span className="day-maj-tourne" role="status" aria-label="Mise à jour du calendrier">
+                            ↻ mise à jour…
+                        </span>
+                    )}
                     {!estAujourdhui(date) && (
                         <button className="btn-link" onClick={() => setDate(new Date())}>
                             Revenir à aujourd'hui
@@ -352,20 +379,24 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
             ))}
 
             {chargement && <p className="muted">Chargement…</p>}
-            {erreur && <p className="form-error">{erreur}</p>}
+            {erreur === 'hors-ligne' ? (
+                <p className="day-maj">📴 Pas de réseau : voici la dernière version connue.</p>
+            ) : (
+                erreur && <p className="form-error">{erreur}</p>
+            )}
 
-            {!chargement && !erreur && items.length === 0 && (
+            {!chargement && (!erreur || erreur === 'hors-ligne') && items.length === 0 && (
                 <p className="muted">Rien de prévu ce jour-là.</p>
             )}
 
-            {!chargement && !erreur && journee && (
+            {!chargement && (!erreur || erreur === 'hors-ligne') && journee && (
                 <p className="day-journee">
                     🎓 Cours de <b>{heureCourte(journee.debut)}</b> à <b>{heureCourte(journee.fin)}</b>
                     {journee.pauses.length > 0 && ` · pause ${journee.pauses.map((p) => `${heureCourte(p.de)}–${heureCourte(p.a)}`).join(', ')}`}
                 </p>
             )}
 
-            {!chargement && !erreur && items.length > 0 && (
+            {!chargement && (!erreur || erreur === 'hors-ligne') && items.length > 0 && (
                 <ul className="day-list">
                     {items.map((item, i) => (
                         <Fragment key={`${item.type}-${item.data.id}`}>
