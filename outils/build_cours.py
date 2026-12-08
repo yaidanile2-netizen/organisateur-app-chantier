@@ -879,5 +879,82 @@ TRI_CSS = """.x-tri{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;mar
 """
 html = remplacer(html, "</style>\n", TRI_CSS + "</style>\n")
 
+# ---------- 15. Progression pondérée par importance (08/12/2026) ----------
+# Demande de Daniel : au lieu que chaque notion compte pareil, les notions importantes comptent plus que les détails.
+# Importance automatique : nombre d'exos de TD qui s'en servent, exos de DS du chapitre, exos ⭐ et à revoir notés
+# dans l'avancement. Essentiel ×3, normal ×2, détail ×1 (une notion qui ne sert dans aucun TD ni DS).
+# Le poids des exos de TD est aussi donné à l'Organisateur (localStorage « td.importance », même origine).
+html = remplacer(html, "function modLessonPct(m){const t=m.lessons.length;const r=m.lessons.filter(l=>ST.lessons[l.id]).length;return Math.round(100*r/t);}",
+  "function modLessonPct(m){const t=m.lessons.reduce((s,l)=>s+impW(l.id),0)||1;const r=m.lessons.filter(l=>ST.lessons[l.id]).reduce((s,l)=>s+impW(l.id),0);return Math.round(100*r/t);}")
+html = remplacer(html, "function globalLessonPct(){return Math.round(100*NOT.filter(l=>ST.lessons[l.id]).length/NOT.length);}",
+  "function globalLessonPct(){return Math.round(100*impPart(l=>ST.lessons[l.id]));}")
+html = remplacer(html, "function globalQuizPct(){return Math.round(COURSE.reduce((s,m)=>s+modQuizPct(m),0)/COURSE.length);}",
+  "function globalQuizPct(){const W=m=>m.lessons.reduce((s,l)=>s+impW(l.id),0)||1;const tot=COURSE.reduce((s,m)=>s+W(m),0)||1;return Math.round(COURSE.reduce((s,m)=>s+modQuizPct(m)*W(m),0)/tot);}")
+html = remplacer(html, "Math.round(70*cs.vus/cs.total+20*cs.fl/cs.total+10*PR().qcm.best)",
+  "Math.round(70*impPart(n=>ST.lessons[n.id])+20*impPart(n=>PR().flash[n.id]==='ok')+10*PR().qcm.best)")
+html = remplacer(html, "<span>DS et examens</span></div></div>", "<span>DS et examens</span></div></div>${impLigne()}")
+IMP_JS = r"""
+/* ---------- Importance des notions : essentiel ×3, normal ×2, détail ×1 (calculée d'après les TD, les DS et l'avancement) ---------- */
+const IMPW={e:3,n:2,d:1};const IMPL={e:'⭐ Essentiel',n:'Normal',d:'Détail'};
+let _imp=null,_impT=0;
+function impCalc(){if(_imp&&Date.now()-_impT<1500)return _imp;
+  try{const sc={},why={},star=new Set();NOT.forEach(n=>{sc[n.id]=0;why[n.id]={td:new Set(),ex:0,ds:0,st:[],rv:0};});
+    XTD.forEach(t=>{const num=tdNum(t);const ex=tdExos(t);
+      if(ex.length)ex.forEach(x=>(x.notions||[]).forEach(id=>{if(id in sc){sc[id]+=1;why[id].ex++;why[id].td.add(num||t.titre);}}));
+      else(t.notions||[]).forEach(id=>{if(id in sc){sc[id]+=1;why[id].td.add(num||t.titre);}});});
+    const aucunTD=NOT.every(n=>!sc[n.id]);
+    EXERCICES.filter(e=>/^\s*(DS|Contr[ôo]le|Examen|Partiel)/i.test(String(e.titre))).forEach(e=>NOT.filter(n=>n.secteur===e.m).forEach(n=>{if(aucunTD||sc[n.id]>0){sc[n.id]+=1;why[n.id].ds++;}}));
+    const su=ORG.monSuivi();if(su){const C=ORG.carteTD();Object.entries(su.m.tds||{}).forEach(([n,info])=>{const c=C[+n];if(!c)return;
+      const ids=k=>c.exo[k]&&c.exo[k].size?c.exo[k]:c.all;
+      Object.keys(info.importants||{}).forEach(k=>ids(+k).forEach(id=>{if(id in sc){star.add(id);why[id].st.push('TD '+n+' ex. '+k);}}));
+      Object.entries(info.exos||{}).forEach(([k,et])=>{if(et==='revoir')ids(+k).forEach(id=>{if(id in sc){sc[id]+=1;why[id].rv++;}});});});}
+    const pos=NOT.map(n=>sc[n.id]).filter(x=>x>0).sort((a,b)=>a-b);const cls={};
+    if(!pos.length&&!star.size)NOT.forEach(n=>cls[n.id]='n');
+    else{const thr=Math.max(2,pos[Math.floor(pos.length*0.6)]||2);const base=new Set();METH.forEach(m=>(m.notions||[]).forEach(id=>base.add(id)));NOT.forEach(n=>{if((n.formules||[]).length)base.add(n.id);});
+      NOT.forEach(n=>cls[n.id]=star.has(n.id)||sc[n.id]>=thr?'e':sc[n.id]>0||base.has(n.id)?'n':'d');}
+    _imp={cls,sc,why,actif:NOT.some(n=>cls[n.id]!=='n')};_impT=Date.now();impVersOrganisateur(su);return _imp;}
+  catch(e){return{cls:{},sc:{},why:{},actif:false};}}
+function impW(id){return IMPW[impCalc().cls[id]||'n'];}
+function impPart(pred){const tot=NOT.reduce((s,n)=>s+impW(n.id),0)||1;return NOT.filter(pred).reduce((s,n)=>s+impW(n.id),0)/tot;}
+function impPourquoi(id){const w=(impCalc().why||{})[id];if(!w)return'';const o=[];
+  if(w.ex)o.push(w.ex+' exo'+(w.ex>1?'s':'')+' de TD');else if(w.td.size)o.push('TD '+[...w.td].join(', '));
+  if(w.ds)o.push('sujet de DS');if(w.st.length)o.push('⭐ '+w.st.join(', '));if(w.rv)o.push('🔁 à revoir');return o.join(' · ')||(impCalc().cls[id]==='n'?'formule ou méthode du cours, sans exo de TD':'dans aucun TD ni DS');}
+/* Poids des exos de TD pour l'Organisateur : moyenne des poids de leurs notions (1 à 3) */
+function impVersOrganisateur(su){try{if(!su)return;const all=lsGet('td.importance',{})||{};const m={};
+    XTD.forEach(t=>{const num=tdNum(t);if(!num||!Array.isArray(t.exos)&&!tdExos(t).length)return;tdExos(t).forEach(x=>{const ns=(x.notions||[]).filter(id=>_imp.cls[id]);if(!ns.length)return;
+      const w=Math.round(ns.reduce((s,id)=>s+IMPW[_imp.cls[id]],0)/ns.length);(m[num]=m[num]||{})[x.n]=w;});});
+    if(JSON.stringify(all[su.cle])!==JSON.stringify(m)){all[su.cle]=m;lsSet('td.importance',all);}}catch(e){}}
+function impCompte(){const c={e:0,n:0,d:0};NOT.forEach(n=>c[impCalc().cls[n.id]||'n']++);return c;}
+function impLigne(){const I=impCalc();if(!I.actif)return'';const c=impCompte();
+  return `<button class="x-impline" data-x="impVoir">⚖️ Pondéré par importance : <b>${c.e}</b> essentielle${c.e>1?'s':''} ×3 · <b>${c.n}</b> normale${c.n>1?'s':''} ×2 · <b>${c.d}</b> détail${c.d>1?'s':''} ×1 <span>›</span></button>`;}
+XA.impVoir=()=>{TRI.cours='imp';lsSet('mt2e:tri',TRI);go('cours');};
+"""
+i = html.index("/* exercice déroulé étape par étape")
+html = html[:i] + IMP_JS + html[i:]
+# Ranger le cours par importance, et l'importance sur chaque notion.
+html = remplacer(html, "const TRI_OPT={cours:[['partie','📚 Partie'],['td','✏️ TD'],['avoir','🔁 À voir']],",
+                 "const TRI_OPT={cours:[['partie','📚 Partie'],['td','✏️ TD'],['imp','⚖️ Importance'],['avoir','🔁 À voir']],")
+html = remplacer(html, "function triVal(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);",
+                 "function triVal(k){const o=TRI_OPT[k].filter(x=>(x[0]!=='td'||k==='td'||XTD.length)&&(x[0]!=='imp'||impCalc().actif));")
+html = remplacer(html, "function triBar(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);",
+                 "function triBar(k){const o=TRI_OPT[k].filter(x=>(x[0]!=='td'||k==='td'||XTD.length)&&(x[0]!=='imp'||impCalc().actif));")
+html = remplacer(html, "function nRow(n){const s=SBY[n.secteur]||{};const vu=!!ST.lessons[n.id];",
+                 "function nRow(n,det){const s=SBY[n.secteur]||{};const vu=!!ST.lessons[n.id];const im=impCalc().actif?impCalc().cls[n.id]:'';")
+html = remplacer(html, "<span class=\"small mut\">${esc(s.nom||'')}${vu?' · ✓ vue':''}</span></span><span class=\"arr\">›</span></button>`;}",
+                 "<span class=\"small mut\">${im==='e'?'<span class=\"x-imp e\">⭐ essentiel</span> ':im==='d'?'<span class=\"x-imp d\">détail</span> ':''}${esc(s.nom||'')}${vu?' · ✓ vue':''}</span>${det?`<span class=\"small mut x-impw\">${esc(impPourquoi(n.id))}</span>`:''}</span><span class=\"arr\">›</span></button>`;}")
+html = remplacer(html, "function coursListe(){const v=triVal('cours');if(v==='partie')return coursPartie();",
+  "function coursListe(){const v=triVal('cours');if(v==='partie')return coursPartie();\n"
+  "  if(v==='imp'){const I=impCalc();const sous={e:'comptent ×3 dans ta progression',n:'comptent ×2',d:'comptent ×1 : à survoler'};\n"
+  "    return `<p class=\"small mut\" style=\"margin:8px 0 0\">L’importance vient de tes TD (combien d’exos se servent de la notion), des sujets de DS et de tes exos ⭐ ou à revoir.</p>`+['e','n','d'].map(k=>{const l=NOT.filter(n=>(I.cls[n.id]||'n')===k);const vus=l.filter(n=>ST.lessons[n.id]).length;\n"
+  "      return l.length?triGroupe(IMPL[k]+' · '+l.length,`${vus}/${l.length} vues · ${sous[k]}`,`<div class=\"grid\">${l.map(n=>nRow(n,1)).join('')}</div>`):'';}).join('');}")
+IMP_CSS = """.x-impline{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;margin-top:10px;padding:9px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.86);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.x-impline b{color:#fff}.x-impline span{margin-left:auto;font-size:16px}
+.x-imp{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;margin-right:2px;vertical-align:1px}
+.x-imp.e{background:color-mix(in srgb,#f59e0b 20%,transparent);color:#b45309}.x-imp.d{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+html.sombre .x-imp.e{color:#fbbf24}
+.x-impw{display:block;margin-top:2px;font-size:12px}
+"""
+html = remplacer(html, "</style>\n", IMP_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
