@@ -1,0 +1,253 @@
+/* =============================================================================
+   Design « moderne et coloré » de l'Organisateur (08/12/2026, choisi par Daniel sur la semaine de l'Agenda)
+   Une seule couche, chargée après les autres styles : jetons + habillage commun (fond, barres, cartes, boutons,
+   champs, fenêtres, listes). Les sections gardent leur identité (Muscu sportif, Nutrition vert), avec les mêmes
+   formes et le même relief. Règle des coins imbriqués : rayon intérieur = rayon extérieur − marge.
+   Les sélecteurs commencent par .page pour passer devant les styles des sections, quel que soit l'ordre de chargement.
+   ============================================================================= */
+:root {
+  --ds-violet: #6366f1;
+  --ds-violet2: #a855f7;
+  --ds-grad: linear-gradient(135deg, #6366f1, #a855f7);
+  --ds-grad-doux: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(168, 85, 247, 0.08));
+  --ds-fond: #f4f5fc;
+  --ds-carte: #ffffff;
+  --ds-bord: #eceefa;
+  --ds-texte: #1f2340;
+  --ds-texte2: #5b6180;
+  --ds-texte3: #9aa0b8;
+  --ds-teinte: #eef0ff;
+  --ds-ombre: 0 8px 24px -14px rgba(79, 70, 229, 0.28), 0 1px 2px rgba(31, 35, 64, 0.04);
+  --ds-ombre-bouton: 0 6px 16px -6px rgba(99, 102, 241, 0.6);
+  --ds-r: 18px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ds-fond: #0b0b12;
+    --ds-carte: #15151f;
+    --ds-bord: #23233a;
+    --ds-texte: #ecedfb;
+    --ds-texte2: #a3a8c3;
+    --ds-texte3: #6c7190;
+    --ds-teinte: #1d1d33;
+    --ds-ombre: 0 10px 28px -16px rgba(0, 0, 0, 0.8);
+    --ds-ombre-bouton: 0 6px 18px -6px rgba(129, 140, 248, 0.55);
+  }
+}
+
+/* ---------- Fond, barre du haut, barre d'onglets ---------- */
+.page:not(.page-muscu) {
+  background:
+    radial-gradient(1200px 380px at 10% -120px, rgba(99, 102, 241, 0.1), transparent 70%),
+    radial-gradient(900px 320px at 100% -80px, rgba(168, 85, 247, 0.08), transparent 70%),
+    var(--ds-fond);
+  background-attachment: fixed;
+  color: var(--ds-texte);
+}
+.page:not(.page-muscu) .topbar {
+  background: color-mix(in srgb, var(--ds-carte) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid var(--ds-bord);
+}
+.page .brand {
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+.page .brand-dot {
+  width: 12px;
+  height: 12px;
+  background: var(--ds-grad);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+.page:not(.page-muscu) .notif-cloche {
+  background: var(--ds-teinte);
+  border: 1px solid var(--ds-bord);
+  transition: transform 0.12s;
+}
+.page .notif-cloche:active { transform: scale(0.92); }
+.page:not(.page-muscu) .tabbar {
+  background: color-mix(in srgb, var(--ds-carte) 86%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-top: 1px solid var(--ds-bord);
+  gap: 6px;
+}
+.page .tabbar-bouton {
+  border-radius: 14px;
+  transition: background 0.2s, color 0.2s, transform 0.12s;
+}
+.page .tabbar-bouton:active { transform: scale(0.95); }
+.page:not(.page-muscu) .tabbar-bouton { color: var(--ds-texte2); }
+.page:not(.page-muscu) .tabbar-bouton.actif {
+  background: var(--ds-grad);
+  color: #fff;
+  box-shadow: var(--ds-ombre-bouton);
+}
+
+/* ---------- Cartes ---------- */
+.page .card {
+  background: var(--ds-carte);
+  border: 1px solid var(--ds-bord);
+  border-radius: var(--ds-r);
+  box-shadow: var(--ds-ombre);
+}
+.page .card h2 {
+  color: var(--ds-texte);
+  font-weight: 800;
+  letter-spacing: -0.1px;
+}
+.page .muted { color: var(--ds-texte2); }
+.page .repli-chevron { color: var(--ds-violet); }
+
+/* ---------- Boutons ---------- */
+.page .btn-primary {
+  background: var(--ds-grad);
+  border-radius: 14px;
+  font-weight: 700;
+  box-shadow: var(--ds-ombre-bouton);
+  transition: transform 0.12s, filter 0.2s;
+}
+.page .btn-primary:active { transform: scale(0.98); opacity: 1; filter: brightness(0.95); }
+.page .btn-primary:disabled { box-shadow: none; filter: saturate(0.4); }
+.page .btn-secondary {
+  background: var(--ds-carte);
+  border: 1.5px solid color-mix(in srgb, var(--ds-violet) 22%, var(--ds-bord));
+  color: var(--ds-texte);
+  border-radius: 14px;
+  font-weight: 700;
+}
+.page .btn-danger { border-radius: 14px; font-weight: 700; }
+.page .btn-icon {
+  background: var(--ds-teinte);
+  color: var(--ds-violet);
+  border-radius: 12px;
+  font-weight: 700;
+}
+.page .btn-link { color: var(--ds-violet); font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .page .btn-icon { color: #a5b4fc; }
+  .page .btn-link { color: #a5b4fc; }
+}
+
+/* ---------- Champs ---------- */
+.page input[type='text'],
+.page input[type='number'],
+.page input[type='time'],
+.page input[type='date'],
+.page input[type='datetime-local'],
+.page input:not([type]),
+.page select,
+.page textarea {
+  border-radius: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.page input:focus-visible,
+.page select:focus-visible,
+.page textarea:focus-visible {
+  outline: none;
+  border-color: var(--ds-violet) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+/* ---------- Fenêtres (feuilles du bas) ---------- */
+.page .modal-overlay,
+.modal-overlay {
+  background: rgba(15, 16, 40, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.modal {
+  border-radius: 24px 24px 0 0;
+  background: var(--ds-carte);
+  color: var(--ds-texte);
+  box-shadow: 0 -12px 40px -16px rgba(31, 35, 64, 0.35);
+}
+.modal::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--ds-bord);
+  margin: -8px auto 12px;
+}
+.modal h2 { font-weight: 800; }
+
+/* ---------- Agenda : liste du jour, puces, bandeaux ---------- */
+.page .day-item {
+  border-bottom-color: var(--ds-bord);
+  border-radius: 12px;
+  padding-left: 6px;
+  padding-right: 6px;
+  transition: background 0.15s;
+}
+.page .day-item:active { background: var(--ds-teinte); }
+.page .day-item-barre {
+  width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--chip-color), color-mix(in srgb, var(--chip-color) 60%, #1e1b4b));
+}
+.page .day-journee {
+  background: var(--ds-grad-doux);
+  border: 1px solid color-mix(in srgb, var(--ds-violet) 18%, transparent);
+}
+.page .chip {
+  border-radius: 999px;
+  font-weight: 700;
+}
+.page .type-badge {
+  border: none;
+  color: #fff;
+  background: linear-gradient(165deg, var(--t), color-mix(in srgb, var(--t) 68%, #1e1b4b));
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+.page .legende-types span::before { border-radius: 50%; }
+.page .chg-bandeau,
+.page .veille-ok {
+  border-radius: 12px;
+}
+
+/* ---------- Menus (thème, notifications) ---------- */
+.page .theme-menu {
+  border-radius: 18px;
+  padding: 8px;
+  border-color: var(--ds-bord);
+  background: var(--ds-carte);
+}
+.page .theme-menu button { border-radius: 10px; }
+.page .theme-menu button.actif { background: var(--ds-grad-doux); }
+
+/* ---------- Muscu : garde son style sportif, avec le même relief ---------- */
+.page-muscu .mu-btn {
+  border: none;
+  color: #fff;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 65%, #1e1b4b));
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--c) 70%, transparent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+.page-muscu .mu-btn:active,
+.page-muscu .mu-btn-sec:active { transform: scale(0.98); }
+.page-muscu .mu-carte { box-shadow: var(--ds-ombre); }
+.page.page-muscu .tabbar-bouton.actif {
+  background: linear-gradient(135deg, var(--mu-accent), color-mix(in srgb, var(--mu-accent) 60%, #a855f7));
+  color: #fff;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--mu-accent) 70%, transparent);
+}
+
+/* ---------- Nutrition : vert, mêmes cartes ---------- */
+.page .nu-carte {
+  border: 1px solid var(--ds-bord);
+  box-shadow: var(--ds-ombre);
+  background: var(--ds-carte);
+}
+.page .nu-carte h2 { color: var(--ds-texte); font-weight: 800; }
+
+/* ---------- Assistant ---------- */
+.page .ia-fab { box-shadow: 0 10px 26px -8px rgba(99, 102, 241, 0.65), 0 2px 6px rgba(0, 0, 0, 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .page .btn-primary,
+  .page .tabbar-bouton,
+  .page .day-item { transition: none; }
+}
