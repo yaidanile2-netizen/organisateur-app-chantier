@@ -729,6 +729,12 @@ details.x-tdn>summary::-webkit-details-marker{display:none}
 .x-tri button.on{background:var(--grad,var(--accent));color:#fff;border-color:transparent;box-shadow:0 6px 14px -8px var(--accent)}
 .x-trig{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:18px 0 8px}.x-trig .eyebrow{margin:0}
 .x-trig .x-link{font-size:12.5px;padding:0;background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer}
+.x-impline{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;margin-top:10px;padding:9px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.86);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.x-impline b{color:#fff}.x-impline span{margin-left:auto;font-size:16px}
+.x-imp{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;margin-right:2px;vertical-align:1px}
+.x-imp.e{background:color-mix(in srgb,#f59e0b 20%,transparent);color:#b45309}.x-imp.d{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)}
+html.sombre .x-imp.e{color:#fbbf24}
+.x-impw{display:block;margin-top:2px;font-size:12px}
 </style>
 <script>/* dans l'Organisateur (cadre) : mise en page compacte */try{if(window.parent!==window)document.documentElement.classList.add('integre');}catch(e){document.documentElement.classList.add('integre');}</script>
 <script>/* mode sombre : appliqué avant l'affichage (même choix que l'app) */
@@ -2069,7 +2075,7 @@ function teteState(){const p=PR();const vues=METH.filter(m=>p.methodesVues[m.id]
 function appState(){const p=PR();let acq=0,lv=0;APPL.forEach(c=>{const a=p.app[c.id]||{};[1,2,3].forEach(l=>{if((a['l'+l]||0)>=1)lv++;});if((a.l3||0)>=1)acq++;});return{total:APPL.length,acq,lv,ok:p.melange.ok||p.melangeForce};}
 function unlocked(part){const p=PR();if(p.libre||part===1)return true;if(part===2)return coursState().valide;if(part===3)return teteState().ok;if(part===4)return appState().ok;return false;}
 function partPct(n){const cs=coursState(),ts=teteState(),as=appState();
-  if(n===1)return cs.valide?100:Math.round(70*cs.vus/cs.total+20*cs.fl/cs.total+10*PR().qcm.best);
+  if(n===1)return cs.valide?100:Math.round(70*impPart(n=>ST.lessons[n.id])+20*impPart(n=>PR().flash[n.id]==='ok')+10*PR().qcm.best);
   if(n===2)return ts.ok?100:Math.round(85*ts.vues/ts.total+15*PR().tete.best);
   if(n===3)return as.ok?100:Math.round(85*as.lv/(3*as.total||1)+15*PR().melange.best);
   const d=PR().ds;return d.length?Math.round(d[d.length-1].note*5):0;}
@@ -2086,11 +2092,11 @@ function nextStep(){const p=PR();const cs=coursState();
   return{t:'Vrai DS',s:'Partie 4 · En conditions réelles, puis réparation',f:()=>tab('ds')};}
 
 /* ---------- Progression dérivée (modèle de base) ---------- */
-function modLessonPct(m){const t=m.lessons.length;const r=m.lessons.filter(l=>ST.lessons[l.id]).length;return Math.round(100*r/t);}
+function modLessonPct(m){const t=m.lessons.reduce((s,l)=>s+impW(l.id),0)||1;const r=m.lessons.filter(l=>ST.lessons[l.id]).reduce((s,l)=>s+impW(l.id),0);return Math.round(100*r/t);}
 function modQuizPct(m){const q=ST.quizzes[m.id];return q?Math.round(q.best):0;}
 function modMastery(m){return Math.round(0.5*modLessonPct(m)+0.5*modQuizPct(m));}
-function globalLessonPct(){return Math.round(100*NOT.filter(l=>ST.lessons[l.id]).length/NOT.length);}
-function globalQuizPct(){return Math.round(COURSE.reduce((s,m)=>s+modQuizPct(m),0)/COURSE.length);}
+function globalLessonPct(){return Math.round(100*impPart(l=>ST.lessons[l.id]));}
+function globalQuizPct(){const W=m=>m.lessons.reduce((s,l)=>s+impW(l.id),0)||1;const tot=COURSE.reduce((s,m)=>s+W(m),0)||1;return Math.round(COURSE.reduce((s,m)=>s+modQuizPct(m)*W(m),0)/tot);}
 function examAvg(){const e=ST.exams.slice(-2).map(x=>100*x.score/x.total).concat(PR().ds.slice(-2).map(d=>d.note*5));if(!e.length)return null;return Math.round(e.reduce((s,x)=>s+x,0)/e.length);}
 function readiness(){
   const L=globalLessonPct(),Q=Math.max(globalQuizPct(),Math.round(100*PR().qcm.best)),A=Math.round((partPct(2)+partPct(3))/2),E=examAvg();
@@ -2289,7 +2295,7 @@ function vHome(){
       <div class="stat"><b style="color:#fff">${globalLessonPct()}%</b><span>Notions vues</span></div>
       <div class="stat"><b style="color:#fff">${answeredCount()}</b><span>Questions vues</span></div>
       <div class="stat"><b style="color:#fff">${sr===null?'—':sr+'%'}</b><span>Bonnes réponses</span></div>
-      <div class="stat"><b style="color:#fff">${nd}</b><span>DS et examens</span></div></div>
+      <div class="stat"><b style="color:#fff">${nd}</b><span>DS et examens</span></div></div>${impLigne()}
     <div class="sp"></div>
     <div class="btnrow">
       <button class="btn primary" data-x="next" style="flex:1">▶ Continuer</button>
@@ -2735,12 +2741,12 @@ function vTdRun(){const t=XTD.find(x=>x.id===route.id);const bl=xTdBlocks(t);con
 
 /* ---------- Ranger les listes : par partie, par TD, ou ce qui reste à faire d'abord ---------- */
 let TRI=Object.assign({cours:'partie',ex:'partie',td:'ordre',fx:'partie'},lsGet('mt2e:tri',{}));
-const TRI_OPT={cours:[['partie','📚 Partie'],['td','✏️ TD'],['avoir','🔁 À voir']],
+const TRI_OPT={cours:[['partie','📚 Partie'],['td','✏️ TD'],['imp','⚖️ Importance'],['avoir','🔁 À voir']],
   ex:[['partie','📚 Partie'],['td','✏️ TD'],['afaire','🔁 À faire']],
   td:[['ordre','🔢 Ordre'],['partie','📚 Partie'],['afaire','🔁 À préparer']],
   fx:[['partie','📚 Partie'],['td','✏️ TD']]};
-function triVal(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);const v=TRI[k];return o.some(x=>x[0]===v)?v:o[0][0];}
-function triBar(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);if(o.length<2)return'';const v=triVal(k);
+function triVal(k){const o=TRI_OPT[k].filter(x=>(x[0]!=='td'||k==='td'||XTD.length)&&(x[0]!=='imp'||impCalc().actif));const v=TRI[k];return o.some(x=>x[0]===v)?v:o[0][0];}
+function triBar(k){const o=TRI_OPT[k].filter(x=>(x[0]!=='td'||k==='td'||XTD.length)&&(x[0]!=='imp'||impCalc().actif));if(o.length<2)return'';const v=triVal(k);
   return `<div class="x-tri" role="group" aria-label="Ranger"><span>Ranger par</span>${o.map(x=>`<button class="${x[0]===v?'on':''}" data-x="tri" data-k="${k}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;}
 XA.tri=d=>{TRI[d.k]=d.v;lsSet('mt2e:tri',TRI);render();};
 function triTitre(t){return String(t.titre||'').replace(/^\s*TD\s*\d+\s*[—–:-]\s*/i,'');}
@@ -2753,9 +2759,12 @@ function coursPartie(){return `<div class="eyebrow" style="margin:18px 0 8px">Le
     <span class="mt"><h3>${esc(m.title)}</h3><span class="small mut">Notions ${m.lessons.map(n=>n.num).join(', ')} · ${m.lessons.filter(n=>ST.lessons[n.id]).length}/${m.lessons.length} vues</span><div class="road-row" style="margin-top:4px">${roadBar(pp,true)}<span class="pct small">${pp}%</span></div></span>
     <span class="arr">›</span></button>`;}).join('')}</div>
   `;}
-function nRow(n){const s=SBY[n.secteur]||{};const vu=!!ST.lessons[n.id];
-  return `<button class="mod ${vu?'done':''}" data-x="openN" data-n="${n.id}"><span class="num c" style="--c:${s.couleur||'var(--accent)'}">${String(n.num).padStart(2,'0')}</span><span class="mt"><h3>${esc(n.titre)}</h3><span class="small mut">${esc(s.nom||'')}${vu?' · ✓ vue':''}</span></span><span class="arr">›</span></button>`;}
+function nRow(n,det){const s=SBY[n.secteur]||{};const vu=!!ST.lessons[n.id];const im=impCalc().actif?impCalc().cls[n.id]:'';
+  return `<button class="mod ${vu?'done':''}" data-x="openN" data-n="${n.id}"><span class="num c" style="--c:${s.couleur||'var(--accent)'}">${String(n.num).padStart(2,'0')}</span><span class="mt"><h3>${esc(n.titre)}</h3><span class="small mut">${im==='e'?'<span class="x-imp e">⭐ essentiel</span> ':im==='d'?'<span class="x-imp d">détail</span> ':''}${esc(s.nom||'')}${vu?' · ✓ vue':''}</span>${det?`<span class="small mut x-impw">${esc(impPourquoi(n.id))}</span>`:''}</span><span class="arr">›</span></button>`;}
 function coursListe(){const v=triVal('cours');if(v==='partie')return coursPartie();
+  if(v==='imp'){const I=impCalc();const sous={e:'comptent ×3 dans ta progression',n:'comptent ×2',d:'comptent ×1 : à survoler'};
+    return `<p class="small mut" style="margin:8px 0 0">L’importance vient de tes TD (combien d’exos se servent de la notion), des sujets de DS et de tes exos ⭐ ou à revoir.</p>`+['e','n','d'].map(k=>{const l=NOT.filter(n=>(I.cls[n.id]||'n')===k);const vus=l.filter(n=>ST.lessons[n.id]).length;
+      return l.length?triGroupe(IMPL[k]+' · '+l.length,`${vus}/${l.length} vues · ${sous[k]}`,`<div class="grid">${l.map(n=>nRow(n,1)).join('')}</div>`):'';}).join('');}
   if(v==='td'){const dans=new Set();const out=triTds().map(t=>{const ns=tdNotions(t);ns.forEach(n=>dans.add(n.id));const vus=ns.filter(n=>ST.lessons[n.id]).length;
       return triGroupe(esc(t.titre),`${ns.length} notion${ns.length>1?'s':''} · ${vus}/${ns.length} vues · <button class="x-link" data-x="openTd" data-id="${esc(t.id)}">Préparer ce TD →</button>`,ns.length?`<div class="grid">${ns.map(nRow).join('')}</div>`:'<p class="small mut">Pas de notion reliée à ce TD.</p>');}).join('');
     const sans=NOT.filter(n=>!dans.has(n.id));
@@ -2799,6 +2808,41 @@ function fxListe(){const v=triVal('fx');
     return fs.length?triGroupe(esc(t.titre),fs.length+' formule'+(fs.length>1?'s':''),`<div class="grid">${fs.map(fCard).join('')}</div>`):'';}).join('');
   const reste=FORMULAS.filter(x=>!vues.has(x.id));
   return out+(reste.length?triGroupe('Pas dans un TD','',`<div class="grid">${reste.map(fCard).join('')}</div>`):'');}
+
+/* ---------- Importance des notions : essentiel ×3, normal ×2, détail ×1 (calculée d'après les TD, les DS et l'avancement) ---------- */
+const IMPW={e:3,n:2,d:1};const IMPL={e:'⭐ Essentiel',n:'Normal',d:'Détail'};
+let _imp=null,_impT=0;
+function impCalc(){if(_imp&&Date.now()-_impT<1500)return _imp;
+  try{const sc={},why={},star=new Set();NOT.forEach(n=>{sc[n.id]=0;why[n.id]={td:new Set(),ex:0,ds:0,st:[],rv:0};});
+    XTD.forEach(t=>{const num=tdNum(t);const ex=tdExos(t);
+      if(ex.length)ex.forEach(x=>(x.notions||[]).forEach(id=>{if(id in sc){sc[id]+=1;why[id].ex++;why[id].td.add(num||t.titre);}}));
+      else(t.notions||[]).forEach(id=>{if(id in sc){sc[id]+=1;why[id].td.add(num||t.titre);}});});
+    const aucunTD=NOT.every(n=>!sc[n.id]);
+    EXERCICES.filter(e=>/^\s*(DS|Contr[ôo]le|Examen|Partiel)/i.test(String(e.titre))).forEach(e=>NOT.filter(n=>n.secteur===e.m).forEach(n=>{if(aucunTD||sc[n.id]>0){sc[n.id]+=1;why[n.id].ds++;}}));
+    const su=ORG.monSuivi();if(su){const C=ORG.carteTD();Object.entries(su.m.tds||{}).forEach(([n,info])=>{const c=C[+n];if(!c)return;
+      const ids=k=>c.exo[k]&&c.exo[k].size?c.exo[k]:c.all;
+      Object.keys(info.importants||{}).forEach(k=>ids(+k).forEach(id=>{if(id in sc){star.add(id);why[id].st.push('TD '+n+' ex. '+k);}}));
+      Object.entries(info.exos||{}).forEach(([k,et])=>{if(et==='revoir')ids(+k).forEach(id=>{if(id in sc){sc[id]+=1;why[id].rv++;}});});});}
+    const pos=NOT.map(n=>sc[n.id]).filter(x=>x>0).sort((a,b)=>a-b);const cls={};
+    if(!pos.length&&!star.size)NOT.forEach(n=>cls[n.id]='n');
+    else{const thr=Math.max(2,pos[Math.floor(pos.length*0.6)]||2);const base=new Set();METH.forEach(m=>(m.notions||[]).forEach(id=>base.add(id)));NOT.forEach(n=>{if((n.formules||[]).length)base.add(n.id);});
+      NOT.forEach(n=>cls[n.id]=star.has(n.id)||sc[n.id]>=thr?'e':sc[n.id]>0||base.has(n.id)?'n':'d');}
+    _imp={cls,sc,why,actif:NOT.some(n=>cls[n.id]!=='n')};_impT=Date.now();impVersOrganisateur(su);return _imp;}
+  catch(e){return{cls:{},sc:{},why:{},actif:false};}}
+function impW(id){return IMPW[impCalc().cls[id]||'n'];}
+function impPart(pred){const tot=NOT.reduce((s,n)=>s+impW(n.id),0)||1;return NOT.filter(pred).reduce((s,n)=>s+impW(n.id),0)/tot;}
+function impPourquoi(id){const w=(impCalc().why||{})[id];if(!w)return'';const o=[];
+  if(w.ex)o.push(w.ex+' exo'+(w.ex>1?'s':'')+' de TD');else if(w.td.size)o.push('TD '+[...w.td].join(', '));
+  if(w.ds)o.push('sujet de DS');if(w.st.length)o.push('⭐ '+w.st.join(', '));if(w.rv)o.push('🔁 à revoir');return o.join(' · ')||(impCalc().cls[id]==='n'?'formule ou méthode du cours, sans exo de TD':'dans aucun TD ni DS');}
+/* Poids des exos de TD pour l'Organisateur : moyenne des poids de leurs notions (1 à 3) */
+function impVersOrganisateur(su){try{if(!su)return;const all=lsGet('td.importance',{})||{};const m={};
+    XTD.forEach(t=>{const num=tdNum(t);if(!num||!Array.isArray(t.exos)&&!tdExos(t).length)return;tdExos(t).forEach(x=>{const ns=(x.notions||[]).filter(id=>_imp.cls[id]);if(!ns.length)return;
+      const w=Math.round(ns.reduce((s,id)=>s+IMPW[_imp.cls[id]],0)/ns.length);(m[num]=m[num]||{})[x.n]=w;});});
+    if(JSON.stringify(all[su.cle])!==JSON.stringify(m)){all[su.cle]=m;lsSet('td.importance',all);}}catch(e){}}
+function impCompte(){const c={e:0,n:0,d:0};NOT.forEach(n=>c[impCalc().cls[n.id]||'n']++);return c;}
+function impLigne(){const I=impCalc();if(!I.actif)return'';const c=impCompte();
+  return `<button class="x-impline" data-x="impVoir">⚖️ Pondéré par importance : <b>${c.e}</b> essentielle${c.e>1?'s':''} ×3 · <b>${c.n}</b> normale${c.n>1?'s':''} ×2 · <b>${c.d}</b> détail${c.d>1?'s':''} ×1 <span>›</span></button>`;}
+XA.impVoir=()=>{TRI.cours='imp';lsSet('mt2e:tri',TRI);go('cours');};
 /* exercice déroulé étape par étape, à faire sur brouillon puis comparer */
 function xExSteps(m,src){const ex=m.exemple;const i=X.pi||0;const n=ex.etapes.length;
   const head=`<section class="card" data-scope><h3>${esc(m.titre)}</h3><p class="small mut">${esc(ex.source||'')}</p><details ${i===0?'open':''}><summary class="small">Énoncé</summary><div style="margin-top:6px">${md(ex.enonce)}</div></details>
