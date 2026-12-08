@@ -533,32 +533,41 @@ window.addEventListener('storage',function(e){if(e.key==='app.theme'){force=null
 html = remplacer(html, "</style>\n</head>", THEME_CSS + "</style>\n" + THEME_HEAD + "</head>")
 html = remplacer(html, "</body>", THEME_JS + "</body>")
 
-# ---------- 10. Dire où j'en suis depuis l'onglet Cours (08/12/2026) ----------
-# TD, dernier exo fini, nombre d'exos, et jusqu'où va le cours : à tout moment, sans attendre la question de fin
-# de TD. Dans l'Organisateur, c'est l'app qui l'enregistre (window.parent.Organisateur.noterAvancement : carte
-# Avancement, synchro, révisions) ; ouvert seul (fichier du Bureau), on l'écrit directement en ligne.
+# ---------- 10. Dire où j'en suis : sous-onglet de Réviser (08/12/2026) ----------
+# TD, dernier exo fini, nombre d'exos, exos à revoir et jusqu'où va le cours : à tout moment, sans attendre la
+# question de fin de TD. Dans l'Organisateur, c'est l'app qui l'enregistre (window.parent.Organisateur.noterAvancement :
+# carte Avancement, synchro, révisions) ; ouvert seul (fichier du Bureau), on l'écrit directement en ligne.
 OUJ_JS = r"""
-/* ---------- 📍 Où j'en suis ---------- */
+/* ---------- Réviser → 📍 Où j'en suis ---------- */
 ORG.tdNums=function(){const n=new Set();XTD.forEach(t=>{const r=/^td(\d+)$/i.exec(String(t.id));const k=r?+r[1]:(ORG.refs(t.titre)[0]||[])[0];if(k)n.add(k);});
   EXERCICES.forEach(e=>ORG.refs(e.titre).forEach(([k])=>n.add(k)));return [...n].sort((a,b)=>a-b);};
-ORG.oujHTML=function(){const su=ORG.monSuivi();const s=su&&su.m;
+ORG.oujIci=function(){const su=ORG.monSuivi();const s=su&&su.m;
   const der=s&&(s.seances||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop();
   const dc=s&&(s.cours||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop();
-  const ici=[der?`TD ${der.td}${der.jusqua?' · ex. '+der.jusqua+((s.tds[der.td]||{}).total?'/'+s.tds[der.td].total:''):''}`:'',dc?'cours '+(dc.partie?'jusqu’à la partie '+dc.partie:String(dc.texte).slice(0,60)):''].filter(Boolean).join(' · ');
-  if(!X.ouj)return `<section class="card tight x-ouj"><div class="x-ouj-l"><div class="eyebrow">📍 Où j’en suis</div><p class="small mut">${ici?esc(ici):'Rien de noté pour cette matière.'}</p></div><button class="btn ghost" data-x="oujOpen">Dire où j’en suis</button></section><div class="sp"></div>`;
+  const quand=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+  return {s,der,dc,td:der?`TD ${der.td}${der.jusqua?' · jusqu’à l’ex. '+der.jusqua+((s.tds[der.td]||{}).total?'/'+s.tds[der.td].total:''):' · pas encore d’exo fini'} <span class="mut">(noté le ${quand(der.date)})</span>`:'',
+    cours:dc?`${dc.partie?'jusqu’à la partie '+esc(dc.partie):esc(String(dc.texte).slice(0,90))} <span class="mut">(noté le ${quand(dc.date)})</span>`:''};};
+function vOuj(){const I=ORG.oujIci();const s=I.s,der=I.der;
   const nums=ORG.tdNums();const max=Math.max(12,...nums);const tdDef=der?der.td:(nums[0]||1);
   const opts=Array.from({length:max},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===tdDef?'selected':''}>TD ${n}${nums.includes(n)?'':' (pas dans le module)'}</option>`).join('');
   const nots=NOT.map(n=>`<option value="${esc(n.num+'. '+n.titre)}">`).join('');
-  return `<section class="card x-ouj-f"><div class="eyebrow">📍 Où j’en suis en ${esc(PK.court||SUBJ.titre)}</div>
-   <p class="small mut" style="margin:4px 0 10px">Quand tu veux, même sans séance dans l’agenda. Remplis ce que tu sais : le TD, le cours, ou les deux.</p>
+  const rev=der&&s.tds[der.td]?Object.entries(s.tds[der.td].exos||{}).filter(([,e])=>e==='revoir').map(([k])=>k).join(', '):'';
+  return `<div class="fade"><div class="eyebrow">Réviser</div><h2 class="disp">Où j’en suis</h2>
+  <p class="lead">Dis où tu en es quand tu veux, même sans séance dans l’agenda : tes révisions et « Quoi réviser pour le DS » suivent.</p>
+  <section class="card tight x-ouj"><div class="eyebrow">Noté pour ${esc(PK.court||SUBJ.titre)}</div>
+   <p class="small" style="margin-top:6px">📝 <b>TD :</b> ${I.td||'<span class="mut">rien de noté</span>'}</p>
+   <p class="small" style="margin-top:4px">📖 <b>Cours :</b> ${I.cours||'<span class="mut">rien de noté</span>'}</p>
+   ${rev?`<p class="small" style="margin-top:4px">🔁 <b>À revoir :</b> ex. ${esc(rev)}</p>`:''}</section><div class="sp"></div>
+  <section class="card x-ouj-f"><div class="eyebrow">📍 Mettre à jour</div>
+   <p class="small mut" style="margin:4px 0 10px">Remplis ce que tu sais : le TD, le cours, ou les deux.</p>
    <label class="x-field"><span class="small"><b>TD</b></span><select id="oujTd"><option value="">— pas de TD —</option>${opts}</select></label>
-   <div class="x-ouj-row"><label class="x-field"><span class="small">Dernier exo fini</span><input id="oujEx" type="number" inputmode="numeric" min="0" max="40" value="${der&&der.td===tdDef?der.jusqua:''}" placeholder="ex. 4"></label>
+   <div class="x-ouj-row"><label class="x-field"><span class="small">Dernier exo fini</span><input id="oujEx" type="number" inputmode="numeric" min="0" max="40" value="${der?der.jusqua:''}" placeholder="ex. 4"></label>
    <label class="x-field"><span class="small">Sur (nb d’exos)</span><input id="oujTot" type="number" inputmode="numeric" min="1" max="40" value="${der&&s.tds[der.td]&&s.tds[der.td].total||''}" placeholder="?"></label></div>
    <label class="x-field"><span class="small">Exos à revoir (ex. 2, 4)</span><input id="oujRev" type="text" inputmode="numeric" placeholder="facultatif"></label>
    <label class="x-field"><span class="small"><b>Cours</b> : jusqu’où le prof est allé</span><input id="oujCours" type="text" list="oujNots" placeholder="ex. 3.2 ou une notion du cours"><datalist id="oujNots">${nots}</datalist></label>
-   <div class="btnrow mt12"><button class="btn ghost" style="flex:1" data-x="oujCancel">Annuler</button><button class="btn primary" style="flex:1" data-x="oujSave">Enregistrer</button></div></section><div class="sp"></div>`;};
-XA.oujOpen=()=>{X.ouj=true;render();const e=document.querySelector('.x-ouj-f');if(e)e.scrollIntoView({block:'start'});};
-XA.oujCancel=()=>{X.ouj=false;render();};
+   <button class="btn primary block mt12" data-x="oujSave">Enregistrer</button></section>
+  <div class="sp"></div><button class="btn ghost block" data-go="ds">🎯 Voir quoi réviser pour le DS</button>
+  <p class="small mut" style="margin-top:10px">Tu peux aussi le dire à l’assistant ✨ (« en ${esc(PK.court||SUBJ.titre)} j’ai fini l’exo 4 du TD 3 »).</p></div>`;}
 XA.oujSave=async()=>{const v=id=>{const e=document.getElementById(id);return e?String(e.value).trim():'';};
   const td=+v('oujTd')||0,ex=+v('oujEx')||0,tot=+v('oujTot')||0,cours=v('oujCours');const revoir=(v('oujRev').match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
   if(!td&&!cours){toast('Choisis un TD ou écris jusqu’où va le cours.');return;}
@@ -567,7 +576,7 @@ XA.oujSave=async()=>{const v=id=>{const e=document.getElementById(id);return e?S
   try{const O=window.parent!==window&&window.parent.Organisateur;
     if(O&&O.noterAvancement)msg=O.noterAvancement(d);else msg=await ORG.noterEnLigne(d);}
   catch(e){toast('⚠️ Pas pu noter : '+(e&&e.message||'erreur'));return;}
-  X.ouj=false;render();toast(msg||'Noté ✓');};
+  render();window.scrollTo(0,0);toast(msg||'Noté ✓');};
 /* Ouvert seul (sans l'Organisateur autour) : lecture puis écriture de l'avancement en ligne */
 ORG.noterEnLigne=async function(d){const cle='prog:avancement-td';
   const et=await DBS.post({action:'etat'});const el=(et.elements||[]).find(x=>x&&x.cle===cle);
@@ -582,21 +591,24 @@ ORG.noterEnLigne=async function(d){const cle='prog:avancement-td';
   a.updatedAt=Date.now();lsSet('td.avancement',a);await DBS.post({action:'ecrire',cle,data:a});
   return '📈 '+d.matiere+' : '+out.join(' · ');};
 """
-OUJ_CSS = """.x-ouj{display:flex;align-items:center;gap:10px}.x-ouj-l{flex:1;min-width:0}.x-ouj .btn{flex:0 0 auto;padding:9px 12px;font-size:13.5px}
+OUJ_CSS = """.eyebrow .chip{text-transform:none;letter-spacing:0;font-size:12px;padding:3px 9px;border:0;cursor:pointer;white-space:nowrap;flex:0 0 auto}
 .x-ouj-f .x-field{display:block;margin-bottom:10px}.x-ouj-f .x-field>span{display:block;margin-bottom:4px}
 .x-ouj-f input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink)}
 .x-ouj-row{display:flex;gap:10px}.x-ouj-row .x-field{flex:1;min-width:0}
 """
 html = remplacer(html, "\n/* ---------- Démarrage ---------- */", OUJ_JS + "\n/* ---------- Démarrage ---------- */")
 html = remplacer(html, "</style>\n", OUJ_CSS + "</style>\n")
-# Dans l'onglet DS (au-dessus de « Quoi réviser ») et dans l'onglet TD.
-html = remplacer(html, "ORG.dsHTML=function(dansDS){const P=ORG.planDS();", "ORG.dsHTML=function(dansDS){return (dansDS?ORG.oujHTML():'')+ORG.dsHTML0(dansDS);};\nORG.dsHTML0=function(dansDS){const P=ORG.planDS();")
-html = remplacer(html, "<p class=\"lead\">Les parties 2 et 3 du parcours (les méthodes en action, puis l’application), et la préparation de chaque TD la veille.</p>",
-                 "<p class=\"lead\">Les parties 2 et 3 du parcours (les méthodes en action, puis l’application), et la préparation de chaque TD la veille.</p>${ORG.oujHTML()}")
+# Sous-onglet de Réviser (en premier), tuile de Réviser, vue.
+html = remplacer(html, "const XREV_TOP=['cours',", "const XREV_TOP=['ouj','cours',")
+html = remplacer(html, "const XSUB=[['cours','📖 Cours'],", "const XSUB=[['ouj','📍 Où j’en suis'],['cours','📖 Cours'],")
+html = remplacer(html, "reglages:vReglages,lib:vLib,", "reglages:vReglages,lib:vLib,ouj:vOuj,")
+html = remplacer(html, "const tiles=[['cours','📖','Cours',", "const tiles=[['ouj','📍','Où j’en suis','TD, exos et cours : dis où tu en es, quand tu veux'],['cours','📖','Cours',")
+# Onglet DS : un lien vers le sous-onglet.
+html = remplacer(html, "ORG.dsHTML=function(dansDS){const P=ORG.planDS();", "ORG.dsHTML=function(dansDS){const h=ORG.dsHTML0(dansDS);return dansDS&&h?h.replace('<div class=\"eyebrow\">🎯 Quoi réviser pour le DS</div>','<div class=\"eyebrow\" style=\"display:flex;justify-content:space-between;gap:8px;align-items:center\"><span>🎯 Quoi réviser pour le DS</span><button class=\"chip\" data-go=\"ouj\">📍 Où j’en suis</button></div>'):h;};\nORG.dsHTML0=function(dansDS){const P=ORG.planDS();")
 html = remplacer(html, "Note ton avancement après chaque TD (Agenda → « jusqu’où es-tu arrivé ? ») : je te dirai ici",
-                 "Note ton avancement (« Dire où j’en suis » juste au-dessus, l’Agenda ou l’assistant ✨) : je te dirai ici")
+                 "Note où tu en es (Réviser → 📍 Où j’en suis, l’Agenda ou l’assistant ✨) : je te dirai ici")
 html = remplacer(html, "if(['td.avancement','td.previsions'].includes(e.key)&&['home','ds'].includes(route.v))render();",
-                 "if(['td.avancement','td.previsions'].includes(e.key)&&['home','ds','td'].includes(route.v))render();")
+                 "if(['td.avancement','td.previsions'].includes(e.key)&&['home','ds','ouj'].includes(route.v))render();")
 
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
