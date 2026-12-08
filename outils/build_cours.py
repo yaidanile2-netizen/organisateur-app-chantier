@@ -610,5 +610,31 @@ html = remplacer(html, "Note ton avancement après chaque TD (Agenda → « jusq
 html = remplacer(html, "if(['td.avancement','td.previsions'].includes(e.key)&&['home','ds'].includes(route.v))render();",
                  "if(['td.avancement','td.previsions'].includes(e.key)&&['home','ds','ouj'].includes(route.v))render();")
 
+# ---------- 11. Design « moderne et coloré » (08/12/2026) : le même relief que l'Organisateur ----------
+# Chaque matière garde ses couleurs (accent, nuit) ; on ajoute les dégradés, les ombres douces, les pastilles
+# et la barre du bas en pilule, comme la semaine de l'Agenda. Coins imbriqués : rayon intérieur = extérieur − marge.
+DESIGN_CSS = """
+/* ===== Design moderne et coloré (08/12/2026) ===== */
+:root{--grad:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent-hi,var(--accent)) 70%,#a855f7));--radius:18px}
+.card,.x-tile{border-radius:18px;box-shadow:0 8px 24px -14px color-mix(in srgb,var(--accent) 35%,transparent),0 1px 2px rgba(0,0,0,.04)}
+.x-tile{transition:transform .12s}.x-tile:active{transform:scale(.98)}
+.btn{border-radius:14px}
+.btn.primary,.x-cta,.xs-b.pl,.xd-b{background:var(--grad);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+.btn.primary:hover{background:var(--grad);filter:brightness(1.05)}
+.btn.green{background:linear-gradient(135deg,var(--green),color-mix(in srgb,var(--green) 65%,#0f766e));box-shadow:0 6px 16px -6px color-mix(in srgb,var(--green) 60%,transparent)}
+.x-sub button{border-radius:999px;transition:background .15s,color .15s}
+.x-sub button.on,.x-seg button.on,.x-segw button.on,.x-fparts .chip.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 5px 14px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+.stepnum,.x-snum{background:var(--grad)}
+nav.bottom{border-top:0;background:color-mix(in srgb,var(--night) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -8px 24px -16px rgba(0,0,0,.5)}
+nav.bottom button{border-radius:14px;margin:4px 2px;transition:background .2s,color .2s}
+nav.bottom button.on{background:color-mix(in srgb,var(--accent-hi,var(--accent)) 22%,transparent);color:#fff}
+nav.bottom button.on svg{stroke:#fff}
+.opt{border-radius:14px}.opt.good .k,.opt.bad .k{box-shadow:0 4px 10px -4px rgba(0,0,0,.3)}
+.chip{font-weight:700}
+.timer,.x-stimer{background:var(--grad)}
+html.sombre .card,html.sombre .x-tile{box-shadow:0 10px 28px -16px rgba(0,0,0,.8)}
+"""
+html = remplacer(html, "</style>\n", DESIGN_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
