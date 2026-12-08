@@ -22,6 +22,7 @@ import {
     exosRestants,
     ignorer,
     lireAvancement,
+    maitrise,
     positionDe,
     prevoirDS,
     prochainDS,
@@ -332,6 +333,7 @@ function Matiere({ cle, s, cours }: { cle: string; s: SuiviMatiere; cours: Cours
     const [texte, setTexte] = useState('')
     const dc = dernierCours(s)
     const notes = (s.cours ?? []).slice().sort((x, y) => y.date.localeCompare(x.date))
+    const m = maitrise(cle, s)
     return (
         <div className="av-matiere">
             <div className="av-matiere-tete">
@@ -343,6 +345,21 @@ function Matiere({ cle, s, cours }: { cle: string; s: SuiviMatiere; cours: Cours
                     </span>
                 )}
             </div>
+            {m && (
+                <div className="av-maitrise" title="Compris = 100 %, fait = 60 %, à revoir = 25 % ; un exo important compte 3 fois plus qu'un détail">
+                    <div className="av-maitrise-ligne">
+                        <span>
+                            <b>{m.pct} %</b> des TD maîtrisés
+                        </span>
+                        <small>
+                            ⚖️ {m.essentiels ? `${m.essentiels} exo${m.essentiels > 1 ? 's' : ''} clé${m.essentiels > 1 ? 's' : ''} ×3` : 'exos ⭐ ×3'} · normaux ×2{m.details ? ` · ${m.details} détail${m.details > 1 ? 's' : ''} ×1` : ''}
+                        </small>
+                    </div>
+                    <div className="av-maitrise-barre">
+                        <i style={{ width: `${m.pct}%` }} />
+                    </div>
+                </div>
+            )}
             {tds.map((td) => {
                 const info = s.tds[td]
                 const n = Math.max(info.total ?? 0, ...Object.keys(info.exos).map(Number), p?.td === td ? p.jusqua : 0)

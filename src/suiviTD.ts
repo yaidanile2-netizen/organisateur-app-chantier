@@ -667,3 +667,54 @@ export function resumeAvancement(): string {
     })
     return lignes.length ? `Avancement des TD :\n${lignes.join('\n')}` : ''
 }
+
+// ---------- Maîtrise des TD, pondérée par importance (08/12/2026) ----------
+// Demande de Daniel : les exos importants comptent plus que les détails. Un exo ⭐ pèse 3 ; sinon on prend le poids
+// donné par le module de révision de la matière (moyenne de l'importance de ses notions : essentiel 3, normal 2,
+// détail 1), écrit dans « td.importance » quand la matière est ouverte dans l'onglet Cours ; à défaut, 2.
+const CLE_IMPORTANCE = 'td.importance'
+const CREDIT: Record<EtatExo, number> = { compris: 1, fait: 0.6, revoir: 0.25 }
+
+function lireImportance(): Record<string, Record<string, Record<string, number>>> {
+    try {
+        return JSON.parse(localStorage.getItem(CLE_IMPORTANCE) || '{}') || {}
+    } catch {
+        return {}
+    }
+}
+
+/** Poids d'un exo de TD : 3 = essentiel, 2 = normal, 1 = détail. */
+export function poidsExo(cle: string, td: number, e: number, info: InfoTD | undefined, imp = lireImportance()): number {
+    if (info?.importants?.[e]) return 3
+    const w = imp[cle]?.[td]?.[e]
+    return w && w >= 1 && w <= 3 ? w : 2
+}
+
+export type Maitrise = { pct: number; exos: number; essentiels: number; details: number; parModule: boolean }
+
+/** Part maîtrisée des exos des TD notés : compris 100 %, fait 60 %, à revoir 25 %, pondérée par le poids des exos. */
+export function maitrise(cle: string, s: SuiviMatiere | undefined): Maitrise | null {
+    if (!s) return null
+    const imp = lireImportance()
+    const p = positionDe(s)
+    let tot = 0,
+        acquis = 0,
+        exos = 0,
+        essentiels = 0,
+        details = 0
+    for (const [tdTxt, info] of Object.entries(s.tds)) {
+        const td = Number(tdTxt)
+        const n = Math.max(info.total ?? 0, ...Object.keys(info.exos).map(Number), ...Object.keys(info.importants ?? {}).map(Number), p?.td === td ? p.jusqua : 0)
+        for (let e = 1; e <= n; e++) {
+            const w = poidsExo(cle, td, e, info, imp)
+            const etat = info.exos[e]
+            tot += w
+            acquis += etat ? w * CREDIT[etat] : 0
+            exos++
+            if (w >= 3) essentiels++
+            if (w <= 1) details++
+        }
+    }
+    if (!tot) return null
+    return { pct: Math.round((100 * acquis) / tot), exos, essentiels, details, parModule: !!imp[cle] }
+}

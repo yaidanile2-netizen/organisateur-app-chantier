@@ -572,3 +572,38 @@
     color: #a7f3d0;
   }
 }
+
+/* Maîtrise des TD pondérée par importance (08/12/2026) */
+.av-maitrise {
+  margin-top: 8px;
+}
+.av-maitrise-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 13px;
+}
+.av-maitrise-ligne b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.av-maitrise-ligne small {
+  color: var(--ds-texte2, #64748b);
+  font-size: 11.5px;
+}
+.av-maitrise-barre {
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--ds-teinte, #eef0ff);
+  overflow: hidden;
+}
+.av-maitrise-barre i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ds-grad, linear-gradient(135deg, #6366f1, #a855f7));
+  transition: width 0.4s;
+}
