@@ -143,10 +143,12 @@ const ORG={items:[],
         <span style="flex:1;min-width:0"><b>${esc(it.quand)} · ${esc(m?(m.court||m.titre):it.matiere)}</b><small>${esc(a.l)}${it.echeance?' · '+esc(it.echeance):''}${m?(m.id===SUBJ.id?'':' · change de matière'):' · pas encore dans l’app'}</small></span><span class="arr" style="color:var(--faint);font-size:20px">›</span></button>`;}).join('')}
     </section><div class="sp"></div>`;},
   /* modules importés : partagés entre appareils */
-  imports(els){let n=0;const imps=lsGet(IMP_KEY,[]);
+  imports(els){let n=0,maj=0;const imps=lsGet(IMP_KEY,[]);
     els.forEach(e=>{if(!e||!/^pack:imp-/.test(e.cle)||!e.data||!e.data.meta||!e.data.raw)return;const id=e.cle.slice(5);
-      if(imps.some(m=>m.id===id))return;if(!lsSet2('mt2e:imp:'+id,e.data.raw))return;imps.push(e.data.meta);n++;});
-    if(n){lsSet(IMP_KEY,imps);if(route.v==='lib')render();}},
+      /* déjà là : on le remplace si la version en ligne est plus récente (meta.maj), sinon rien */
+      const k=imps.findIndex(m=>m.id===id);if(k>=0&&!((e.data.meta.maj||0)>(imps[k].maj||0)))return;
+      if(!lsSet2('mt2e:imp:'+id,e.data.raw))return;if(k>=0){imps[k]=e.data.meta;if(SUBJ&&SUBJ.id===id)maj=1;}else imps.push(e.data.meta);n++;});
+    if(n){lsSet(IMP_KEY,imps);if(maj){toast('Matière mise à jour');setTimeout(()=>location.reload(),900);return;}if(route.v==='lib')render();}},
   envoyerImport(meta,raw){const data={meta,raw};if(JSON.stringify(data).length<380000)DBS.post({action:'ecrire',cle:'pack:'+meta.id,data}).catch(()=>{});},
   retirerImport(id){DBS.post({action:'supprimer',cle:'pack:'+id}).catch(()=>{});}
 };
@@ -686,6 +688,104 @@ function mesure(){if(h)document.documentElement.style.setProperty('--hd-h',h.off
 """
 html = remplacer(html, "</body>", ERGO_JS + "</body>")
 html = remplacer(html, "</style>\n", ERGO_CSS + "</style>\n" + ERGO_HEAD)
+
+# ---------- 13. Préparer un TD (08/12/2026) : un programme d'après les exos du TD ----------
+# Demande de Daniel : d'abord le cours sur les notions dont les exos du TD ont besoin, puis un QCM dessus, puis les
+# exos corrigés. Le programme s'adapte au type d'exos (question de cours, application/calcul, méthode, graphe).
+# Un module peut décrire ses TD exo par exo : XTD[i].exos = [{n, titre, type, notions:[ids], ex?}] ; sinon on le
+# déduit des exercices corrigés titrés « TD n — Exercice k » (étapes avec calcul → application).
+html = remplacer(html, "return{id:String(t.id),titre:t.title||t.titre||SB[mod].nom,",
+  "const exosTD=Array.isArray(t.exos)&&t.exos.length?t.exos.map((x,i)=>({n:+x.n||i+1,titre:xfmt(x.titre||x.title||x.t||''),type:['cours','application','methode','graphe'].includes(x.type)?x.type:'application',notions:(Array.isArray(x.notions)?x.notions:[]).map(String).filter(id=>notions.some(n=>n.id===id)),ex:EX[x.ex]?x.ex:null})):null;\n"
+  "      const nUnion=exosTD?[...new Set(exosTD.flatMap(x=>x.notions))]:[];\n"
+  "      return{exos:exosTD,id:String(t.id),titre:t.title||t.titre||SB[mod].nom,")
+html = remplacer(html, "notions:(Array.isArray(t.notions)&&t.notions.length?t.notions.map(String).filter(id=>notions.some(n=>n.id===id)):notions.filter(",
+  "notions:(Array.isArray(t.notions)&&t.notions.length?t.notions.map(String).filter(id=>notions.some(n=>n.id===id)):nUnion.length?nUnion:notions.filter(")
+TD_JS = r"""
+/* ---------- Préparer un TD : ce que demandent les exos → le cours à connaître → QCM → exos corrigés → bilan ---------- */
+const TDTYPE={cours:{ic:'📖',l:'Question de cours'},application:{ic:'🧮',l:'Application (calcul)'},methode:{ic:'🧠',l:'Méthode, raisonnement'},graphe:{ic:'📊',l:'Lire un graphe ou un schéma'}};
+function tdNum(t){const r=/^td(\d+)$/i.exec(String(t.id));return r?+r[1]:((ORG.refs(t.titre)[0]||[])[0]||0);}
+function tdExos(t){if(t._exos)return t._exos;let l=Array.isArray(t.exos)&&t.exos.length?t.exos.map(x=>Object.assign({},x)):null;
+  if(!l){const n=tdNum(t);const tied=n?EXERCICES.filter(e=>ORG.refs(e.titre).some(([a])=>a===n)):[];
+    l=tied.map((e,i)=>{const r=ORG.refs(e.titre).find(([a])=>a===n)||[];const ex=(e.meth&&e.meth.exemple)||{};const calc=(ex.etapes||[]).some(s=>s.calc&&String(s.calc).trim());
+      return{n:r[1]||i+1,titre:String(e.titre).replace(/^\s*TD\s*\d+\s*[—–:-]\s*/i,''),type:calc?'application':'cours',notions:NOT.filter(x=>x.secteur===e.m&&(t.notions||[]).includes(x.id)).map(x=>x.id),ex:e.id};});
+    if(!l.length&&t.ex){const m=exoById(t.ex);if(m)l=[{n:1,titre:m.titre,type:((m.exemple||{}).etapes||[]).some(s=>s.calc)?'application':'cours',notions:(t.notions||[]).slice(),ex:t.ex}];}}
+  l.forEach(x=>{if(!x.notions||!x.notions.length)x.notions=(t.notions||[]).slice();});
+  return t._exos=l.sort((a,b)=>a.n-b.n);}
+function tdNotions(t){const s=new Set(tdExos(t).flatMap(x=>x.notions||[]));(t.notions||[]).forEach(id=>s.add(id));return NOT.filter(n=>s.has(n.id));}
+function tdQcm(t){if(t._qcm)return t._qcm;const ns=tdNotions(t);const ids=new Set(ns.map(n=>n.id)),secs=new Set(ns.map(n=>n.secteur));
+  let pool=QUESTIONS.filter(q=>!q.tete&&(q.n?ids.has(q.n):secs.has(q.m)));(t.pre||[]).forEach(id=>{const q=QBYID[id];if(q&&!pool.includes(q))pool.unshift(q);});
+  return t._qcm=shuffle(pool,rng(hashStr(t.id))).slice(0,6);}
+function tdMain(t){const ex=tdExos(t).map(x=>x.ex).filter(id=>id&&exoById(id));if(!t.ex||!exoById(t.ex))t.ex=ex[0]||t.ex;return t.ex&&exoById(t.ex)?t.ex:null;}
+function xTdBlocks(t){const ns=tdNotions(t),q=tdQcm(t);const b=[{k:'plan',t:'Ce que demande ce TD',m:1}];
+  if(ns.length||(t.ess||[]).length)b.push({k:'cours',t:'Le cours à connaître'+(ns.length?' · '+ns.length+' notion'+(ns.length>1?'s':''):''),m:Math.min(14,2+2*ns.length)});
+  (t.abq||[]).forEach(a=>{if(PK.abq&&PK.abq[a])b.push({k:'abq',t:'Abaque : '+PK.abq[a].title,m:4,abq:a});});
+  if(q.length)b.push({k:'qcm',t:'QCM sur ces notions · '+q.length+' question'+(q.length>1?'s':''),m:Math.ceil(q.length*0.7)+1});
+  if(tdMain(t))b.push({k:'ex',t:'Les exos corrigés du TD',m:12});
+  b.push({k:'bil',t:'Bilan',m:2});return b;}
+function tdTypesResume(t){const c={};tdExos(t).forEach(x=>c[x.type]=(c[x.type]||0)+1);return Object.keys(TDTYPE).filter(k=>c[k]).map(k=>TDTYPE[k].ic+'×'+c[k]).join(' ');}
+function tdConseil(t){const c={};tdExos(t).forEach(x=>c[x.type]=(c[x.type]||0)+1);const tot=tdExos(t).length||1;const out=[];
+  if(c.cours)out.push((c.cours===tot?'Ce TD, ce sont des questions de cours : ':'')+'📖 pour les questions de cours, apprends les définitions et les encadrés « À retenir » : on te les demande presque mot pour mot.');
+  if(c.application)out.push('🧮 Pour les applications, repère chaque formule, ce que veut dire chaque lettre et son unité : c’est ce que tu vas appliquer, puis tu le vois faire dans l’exo corrigé.');
+  if(c.methode)out.push('🧠 Pour les exos de méthode, retiens la démarche dans l’ordre (par quoi on commence, ce qu’on vérifie à la fin).');
+  if(c.graphe)out.push('📊 Pour les graphes et schémas, regarde comment on les lit : les axes, les unités, ce que représente chaque bloc ou chaque courbe.');
+  return out;}
+function tdNotionCorps(n){const i=NOT.indexOf(n);const nav=notionNav(n,!!ST.lessons[n.id],NOT[i-1],NOT[i+1]);let h=notionBody(n);if(h.endsWith(nav))h=h.slice(0,-nav.length);return h;}
+function tdPlanHTML(t,bl){const ex=tdExos(t);const nt=id=>NBY[id];
+  return `<section class="card"><div class="eyebrow">Les exos de ce TD</div>${ex.length?ex.map(x=>{const ty=TDTYPE[x.type]||TDTYPE.application;
+     return `<div class="x-tdex"><span class="x-tdex-ic" title="${esc(ty.l)}">${ty.ic}</span><div class="x-tdex-t"><b>Ex. ${x.n}</b>${x.titre?' · '+rich(x.titre):''}<small>${esc(ty.l)}${(x.notions||[]).length?' · '+x.notions.map(id=>nt(id)?'notion '+nt(id).num:'').filter(Boolean).join(', '):''}</small></div></div>`;}).join('')
+     :'<p class="small mut">Ce module ne détaille pas encore les exos de ce TD : je te fais travailler les notions du TD.</p>'}</section>
+   ${tdConseil(t).length?`<section class="card tight"><div class="eyebrow">Comment t’y prendre</div><ul class="x-ess">${tdConseil(t).map(c=>'<li>'+c+'</li>').join('')}</ul></section>`:''}
+   <section class="card tight"><div class="eyebrow">Ton programme · ≈ ${bl.reduce((s,b)=>s+b.m,0)} min</div><ol class="x-tdprog">${bl.slice(1).map(b=>`<li><b>${esc(b.t)}</b> <span class="mut">≈ ${b.m} min</span></li>`).join('')}</ol></section>`;}
+function tdCoursHTML(t){const ex=tdExos(t);const ns=tdNotions(t);
+  const role=id=>{const ty=new Set(ex.filter(x=>(x.notions||[]).includes(id)).map(x=>x.type));return [ty.has('cours')?'<span class="chip warn">📖 à savoir par cœur</span>':'',ty.has('application')?'<span class="chip">🧮 sert au calcul</span>':'',ty.has('methode')?'<span class="chip">🧠 méthode</span>':'',ty.has('graphe')?'<span class="chip">📊 lecture</span>':''].join('');};
+  return `${(t.ess||[]).length?essHTML(t):''}<p class="small mut" style="margin:10px 0 8px">Les notions dont les exos ont besoin, dans l’ordre du cours. Ouvre-les une par une, puis coche « Lu ».</p>
+   ${ns.map((n,i)=>`<details class="x-tdn card" ${i===0?'open':''} data-scope><summary><span class="x-tdn-n">${ST.lessons[n.id]?'✓':n.num}</span><span class="x-tdn-t">${esc(n.titre)}<span class="x-tdn-r">${role(n.id)}</span></span></summary>
+     <div class="x-tdn-c">${tdNotionCorps(n)}<button class="btn ${ST.lessons[n.id]?'ghost':'green'} sm mt12" data-x="tdLu" data-n="${n.id}">${ST.lessons[n.id]?'✓ Lu':'✓ Lu, notion suivante'}</button></div></details>`).join('')}`;}
+XA.tdLu=d=>{ST.lessons[d.n]=1;saveState();const t=XTD.find(x=>x.id===route.id);const ns=tdNotions(t);const i=ns.findIndex(n=>n.id===d.n);render();
+  const els=[...document.querySelectorAll('details.x-tdn')];els.forEach((e,k)=>e.open=k===i+1);const nx=els[i+1];if(nx)nx.scrollIntoView({block:'start',behavior:'smooth'});};
+function tdQcmHTML(t){const qs=tdQcm(t);const rep=Object.keys(X.tdAns||{}).length;const ok=qs.filter((q,i)=>X.tdAns[i]===q.a).length;
+  return qs.map((q,i)=>{const a=X.tdAns[i];return `<section class="card"><div class="eyebrow">Question ${i+1}/${qs.length}</div><div class="x-q">${md(q.q)}</div><div class="x-opts">${q.c.map((c,j)=>`<button class="x-opt ${a!=null?(j===q.a?'good':j===a?'bad':''):''}" ${a!=null?'disabled':''} data-x="tdAns" data-i="${i}" data-v="${j}">${md(c)}</button>`).join('')}</div>${a!=null?`<p class="small mt8">${md(q.e)}</p>`:''}</section>`;}).join('')
+   +(rep===qs.length&&qs.length?`<div class="x-okbox"><b>${ok}/${qs.length}</b> ${ok===qs.length?'— parfait, tu peux passer aux exos.':'— les erreurs sont gardées pour le bilan.'}</div>`:'');}
+function tdExHTML(t){const main=tdMain(t);const autres=tdExos(t).filter(x=>x.ex&&x.ex!==main&&exoById(x.ex));const appli=tdExos(t).some(x=>x.type==='application')&&(typeof APPL!=='undefined'&&APPL.length);
+  return (main?xExSteps(exoById(main),t.id):'')+(autres.length?`<section class="card tight"><div class="eyebrow">Les autres exos corrigés de ce TD</div><div class="x-exos">${autres.map(x=>`<button class="chip" data-ex="${esc(x.ex)}">Ex. ${x.n}${x.titre?' · '+esc(String(x.titre).replace(/<[^>]+>/g,'').slice(0,40)):''}</button>`).join('')}</div></section>`:'')
+   +(appli?`<button class="btn ghost block mt12" data-go="appli">🧮 S’entraîner aux calculs (autres chiffres)</button>`:'');}
+function vTdRun(){const t=XTD.find(x=>x.id===route.id);const bl=xTdBlocks(t);const b=bl[route.b]||bl[0];
+  const dots=bl.map((x,i)=>`<i class="${i<route.b?'on':i===route.b?'cur':''}"></i>`).join('');let body='';
+  if(b.k==='plan')body=tdPlanHTML(t,bl);
+  if(b.k==='cours')body=tdCoursHTML(t);
+  if(b.k==='abq')body=`<section class="card">${abHTML(b.abq)}</section>`;
+  if(b.k==='qcm')body=tdQcmHTML(t);
+  if(b.k==='ex')body=tdExHTML(t);
+  if(b.k==='bil'){const mine=XS().review.filter(r=>r.src===t.id);body=`<section class="card"><div class="eyebrow">À retenir pour demain</div>${mine.length?`<ul class="x-ess">${mine.map(r=>`<li>${rich(r.q)}<div class="small mut">${rich(r.a)}</div></li>`).join('')}</ul>`:'<div class="x-okbox">Rien à revoir : tu es prêt·e pour le TD.</div>'}</section><button class="btn green block" data-x="tdDone">Terminer ✓</button>`;}
+  const last=route.b===bl.length-1;
+  return `<div class="fade"><div class="eyebrow">${esc(t.titre)} · étape ${route.b+1}/${bl.length}</div><h2 class="disp">${esc(b.t)}</h2><p class="small mut">≈ ${b.m} min</p><div class="x-dots">${dots}</div>${body}${b.k==='bil'?'':`<div class="sp"></div><button class="btn primary block" data-x="tdNext">${last?'Terminer':'Suivant →'}</button>`}</div>`;}
+"""
+i = html.index("function xTdBlocks(t){")
+j = html.index("function vTD(){", i)
+html = html[:i] + html[j:]
+i = html.index("function vTdRun(){")
+j = html.index("/* exercice déroulé étape par étape", i)
+html = html[:i] + TD_JS + html[j:]
+html = remplacer(html, "XA.tdAns=d=>{const t=XTD.find(x=>x.id===route.id);const q=QBYID[t.pre[+d.i]];",
+                 "XA.tdAns=d=>{const t=XTD.find(x=>x.id===route.id);const q=tdQcm(t)[+d.i];")
+i = html.index('<p class="small mut" style="margin-bottom:10px">Un seul chemin')
+j = html.index('</p>', i) + 4
+html = html[:i] + '<p class="small mut" style="margin-bottom:10px">Pour chaque TD : ce que demandent ses exos → le cours à connaître pour les faire → un QCM sur ces notions → les exos corrigés → bilan. Le programme s’adapte au type d’exos (📖 cours, 🧮 calcul, 🧠 méthode, 📊 graphe).</p>' + html[j:]
+html = remplacer(html, "<h3>${esc(t.titre)}</h3><p class=\"small mut\">${bl.reduce((s,b)=>s+b.m,0)} min · ${bl.length} étapes</p>",
+                 "<h3>${esc(t.titre)}</h3><p class=\"small mut\">${bl.reduce((s,b)=>s+b.m,0)} min · ${bl.length} étapes${tdTypesResume(t)?' · '+tdTypesResume(t):''}</p>")
+TD_CSS = """.x-tdex{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.x-tdex:first-of-type{border-top:0}
+.x-tdex-ic{flex:0 0 34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+.x-tdex-t{min-width:0;font-size:14.5px;line-height:1.35}.x-tdex-t small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.x-tdprog{margin:6px 0 0 18px;padding:0}.x-tdprog li{margin:4px 0;font-size:14px}
+details.x-tdn{padding:0;overflow:hidden;margin-bottom:10px}details.x-tdn>summary{list-style:none;display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer}
+details.x-tdn>summary::-webkit-details-marker{display:none}
+.x-tdn-n{flex:0 0 28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:var(--grad,var(--accent))}
+.x-tdn-t{font-weight:700;font-size:14.5px;min-width:0}.x-tdn-r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.x-tdn-r .chip{font-size:11px;padding:2px 8px}
+.x-tdn-c{padding:0 14px 14px;border-top:1px solid var(--line)}
+"""
+html = remplacer(html, "</style>\n", TD_CSS + "</style>\n")
+# Un module réimporté porte sa date : les autres appareils prennent la nouvelle version (voir ORG.imports).
+html = remplacer(html, "const meta=Object.assign({},r.meta,{id,key:'mt2e:'+id+':v1',", "const meta=Object.assign({},r.meta,{maj:Date.now(),id,key:'mt2e:'+id+':v1',")
 
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
