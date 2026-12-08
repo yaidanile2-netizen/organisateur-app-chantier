@@ -1985,3 +1985,125 @@
   .day-maj-tourne { color: #6b7280; }
   .day-maj { color: #fcd34d; background: #2a2210; }
 }
+
+/* ===== Semaine, nouveau design « moderne et coloré » (08/12/2026) =====
+   Blocs pleins en dégradé de la couleur du cours, journée de cours en halo doux, jour choisi en pastille
+   dégradée, ligne rouge « maintenant », heure de fin en badge. Coins imbriqués : 16 − 6 = 10. */
+.sem2 {
+  gap: 2px;
+  padding: 8px 6px 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f6f7ff 0%, #ffffff 60%);
+  border: 1px solid #eceefa;
+}
+.sem2 .sem-heures { gap: 6px; padding: 0 0 4px; }
+.sem2 .sem-tete-vide { height: 44px; }
+.sem2 .sem-heures .sem-corps span { color: #a3a9bf; font-size: 9px; font-weight: 700; }
+.sem2 .sem-jour {
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 0 1px 4px;
+  gap: 6px;
+}
+.sem2 .sem-jour.choisi { background: linear-gradient(180deg, rgba(99, 102, 241, 0.12), rgba(168, 85, 247, 0.04)); border-color: transparent; }
+.sem2 .sem-jour .sem-tete { height: 44px; gap: 2px; border-radius: 10px; }
+.sem2 .sem-tete span { font-size: 10px; font-weight: 800; letter-spacing: 0.4px; color: #9aa0b8; }
+.sem2 .sem-tete b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1f2340;
+  line-height: 1;
+  min-width: 0;
+  background: transparent;
+  transition: background 0.2s, color 0.2s;
+}
+.sem2 .sem-jour.auj .sem-tete b { background: transparent; color: #6366f1; box-shadow: inset 0 0 0 2px #6366f1; }
+.sem2 .sem-jour.choisi .sem-tete b {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #fff;
+  box-shadow: 0 4px 10px -2px rgba(99, 102, 241, 0.55);
+}
+.sem2 .sem-ligne { border-top: 1px solid rgba(148, 163, 184, 0.16); }
+.sem2 .sem-journee {
+  left: -1px;
+  right: -1px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.14), rgba(168, 85, 247, 0.1));
+}
+.sem2 .sem-jour .sem-ev {
+  border: none;
+  border-radius: 7px;
+  padding: 3px 0 2px;
+  gap: 1px;
+  background: linear-gradient(165deg, var(--ev), color-mix(in srgb, var(--ev) 68%, #1e1b4b));
+  color: #fff;
+  box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--ev) 70%, transparent);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  transition: transform 0.12s;
+}
+.sem2 .sem-jour .sem-ev:active { transform: scale(0.95); }
+.sem2 .sem-ev .sem-type { color: #fff !important; font-size: 9.5px !important; font-weight: 800; letter-spacing: 0.3px; }
+.sem2 .sem-ev .sem-emoji { font-size: 12px; text-shadow: none; }
+.sem2 .sem-ev small { color: rgba(255, 255, 255, 0.92); font-size: 9px; font-weight: 700; }
+.sem2 .sem-ev.fait { opacity: 0.4; filter: saturate(0.6); }
+.sem2 .sem-jour .sem-ev.saute {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ev) 22%, transparent) 0 4px, transparent 4px 8px);
+  border: 1.5px dashed var(--ev);
+  color: var(--ev);
+  text-shadow: none;
+  box-shadow: none;
+  opacity: 0.75;
+}
+.sem2 .sem-ev.saute .sem-type, .sem2 .sem-ev.saute small { color: inherit !important; }
+.sem2 .sem-maintenant {
+  position: absolute;
+  left: -2px;
+  right: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #f43f5e;
+  box-shadow: 0 0 6px rgba(244, 63, 94, 0.6);
+  z-index: 3;
+  pointer-events: none;
+}
+.sem2 .sem-maintenant::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f43f5e;
+}
+.sem2 .sem-fin {
+  align-self: center;
+  margin: 0 -3px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  line-height: 1.3;
+}
+.sem2 .sem-fin.vide { background: none; color: transparent; }
+@media (prefers-color-scheme: dark) {
+  .sem2 { background: linear-gradient(180deg, #17172a 0%, #121214 60%); border-color: #24243a; }
+  .sem2 .sem-jour.choisi { background: linear-gradient(180deg, rgba(129, 140, 248, 0.18), rgba(168, 85, 247, 0.05)); }
+  .sem2 .sem-tete span { color: #7c82a0; }
+  .sem2 .sem-tete b { color: #e7e8f7; }
+  .sem2 .sem-jour.auj .sem-tete b { color: #a5b4fc; box-shadow: inset 0 0 0 2px #818cf8; }
+  .sem2 .sem-ligne { border-top-color: rgba(148, 163, 184, 0.09); }
+  .sem2 .sem-heures .sem-corps span { color: #5f6580; }
+  .sem2 .sem-journee { background: linear-gradient(180deg, rgba(129, 140, 248, 0.17), rgba(168, 85, 247, 0.1)); }
+  .sem2 .sem-jour .sem-ev { box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--ev) 60%, transparent); }
+}

@@ -58,7 +58,7 @@ function visuel(it: Item): { couleur: string; emoji: string } {
 // ---------- Bande de la semaine à l'échelle des heures (08/12/2026) ----------
 // Chaque événement occupe la hauteur de sa durée : une journée de cours de 8h à 18h se voit jusqu'à 18h,
 // même avec seulement deux cours (demande de Daniel : il avait l'impression de finir à midi).
-const PX_HEURE = 20
+const PX_HEURE = 22
 const heureDe = (d: Date) => d.getHours() + d.getMinutes() / 60
 const finDe = (it: Item): Date | null => it.fin ?? (it.debut ? new Date(it.debut.getTime() + 30 * 60000) : null)
 
@@ -141,6 +141,12 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
     const [categories, setCategories] = useState<Categorie[]>(() => categoriesEnCache() ?? [])
     const [chargement, setChargement] = useState(() => !(tachesEnCache(...bornesDe(new Date())) && coursEnCache(...bornesDe(new Date()))))
     const [maj, setMaj] = useState(false)
+    // Ligne « maintenant » sur la colonne d'aujourd'hui, remise à jour chaque minute.
+    const [mnt, setMnt] = useState(() => new Date())
+    useEffect(() => {
+        const id = window.setInterval(() => setMnt(new Date()), 60000)
+        return () => window.clearInterval(id)
+    }, [])
     const [erreur, setErreur] = useState<string | null>(null)
     // Changements de programme (bandeau du jour, cours barrés) : on se remet à jour quand ils changent.
     const [, setVersionJours] = useState(0)
@@ -297,7 +303,7 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
 
             {ouvert && (
                 <>
-            <div className="sem" role="list" aria-label="Semaine">
+            <div className="sem sem2" role="list" aria-label="Semaine">
                 <div className="sem-heures" aria-hidden="true">
                     <div className="sem-tete-vide" />
                     <div className="sem-corps" style={{ height: hauteur }}>
@@ -322,6 +328,9 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                                 {graduations.map((h) => (
                                     <i key={h} className="sem-ligne" style={{ top: (h - hMin) * PX_HEURE }} />
                                 ))}
+                                {estAujourdhui(jour) && heureDe(mnt) >= hMin && heureDe(mnt) <= hMax && (
+                                    <i className="sem-maintenant" style={{ top: (heureDe(mnt) - hMin) * PX_HEURE }} title={`Il est ${heureCourte(mnt)}`} />
+                                )}
                                 {jc && <i className="sem-journee" style={{ top: (heureDe(jc.debut) - hMin) * PX_HEURE, height: (heureDe(jc.fin) - heureDe(jc.debut)) * PX_HEURE }} title={`Cours de ${heureCourte(jc.debut)} à ${heureCourte(jc.fin)}`} />}
                                 {duJour.map((it) => {
                                     const v = visuel(it)
@@ -350,13 +359,19 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                                             }}
                                             title={`${heureCourte(it.debut!)}–${heureCourte(f)} · ${it.type === 'cours' ? nomModule(it.data.titre) : it.data.titre}`}
                                         >
-                                            {haut >= 16 && <span className={it.type === 'cours' ? 'sem-type' : ''}>{v.emoji}</span>}
-                                            {haut >= 30 && pl.sur === 1 && <small>{heureCourte(it.debut!)}</small>}
+                                            {haut >= 16 && <span className={it.type === 'cours' ? 'sem-type' : 'sem-emoji'}>{v.emoji}</span>}
+                                            {haut >= 34 && pl.sur === 1 && <small>{heureCourte(it.debut!)}</small>}
                                         </button>
                                     )
                                 })}
                             </div>
-                            {jc && <small className="sem-fin" title={`Fin des cours à ${heureCourte(jc.fin)}`}>{heureCourte(jc.fin)}</small>}
+                            {jc ? (
+                                <small className="sem-fin" title={`Fin des cours à ${heureCourte(jc.fin)}`}>
+                                    {heureCourte(jc.fin)}
+                                </small>
+                            ) : (
+                                <small className="sem-fin vide" aria-hidden="true">·</small>
+                            )}
                         </div>
                     )
                 })}
