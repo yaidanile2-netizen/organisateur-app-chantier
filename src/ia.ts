@@ -5,6 +5,7 @@ import { creerStock, uid } from './stockage'
 import { resumeChangements } from './jours'
 import { resumeNotes } from './notes'
 import { lireAvancement } from './suiviTD'
+import { contexteEdt } from './edtIA'
 
 const BASE_URL = 'https://n8n-production-bdf5.up.railway.app/webhook'
 
@@ -75,16 +76,18 @@ async function poster<T>(chemin: string, corps: unknown): Promise<T> {
     return JSON.parse(texte) as T
 }
 
-export function demanderIA(message: string, historique: Message[], ecran: string): Promise<ReponseIA> {
+export async function demanderIA(message: string, historique: Message[], ecran: string): Promise<ReponseIA> {
     // Ce que l'IA doit retenir de Daniel passe en tête du contexte (l'IA le lit à chaque question).
     const memo = texteMemoire()
     const consigne =
         '[Mémoire] Si Daniel te donne une information durable sur lui (préférence, contrainte, santé, objectif, organisation) ou te demande de retenir quelque chose, ajoute à la toute fin de ta réponse une ligne qui commence par « [RETENIR] » suivie de l’info en une phrase courte. Sinon, n’ajoute rien.'
-    const contexte = [memo ? `Ce que tu sais de Daniel (à garder en tête) :\n${memo}` : '', consigne, CONSIGNE_PROGRAMME(), CONSIGNE_AVANCEMENT(), resumeChangements(), resumeNotes(), contexteEcran(ecran)].filter(Boolean).join('\n\n')
+    // L'emploi du temps passe en premier : c'est la donnée dont l'IA a besoin pour compter des cours.
+    const edt = await contexteEdt(message).catch(() => '')
+    const contexte = [edt, memo ? `Ce que tu sais de Daniel (à garder en tête) :\n${memo}` : '', consigne, CONSIGNE_PROGRAMME(), CONSIGNE_AVANCEMENT(), resumeChangements(), resumeNotes(), contexteEcran(ecran)].filter(Boolean).join('\n\n')
     return poster<ReponseIA>('ia', {
         message,
         ecran,
-        contexte_ecran: contexte.slice(0, 6400),
+        contexte_ecran: contexte.slice(0, edt ? 8000 : 6400),
         historique: historique
             .filter((m) => !m.erreur)
             .slice(-12)
