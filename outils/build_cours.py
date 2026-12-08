@@ -956,5 +956,84 @@ html.sombre .x-imp.e{color:#fbbf24}
 """
 html = remplacer(html, "</style>\n", IMP_CSS + "</style>\n")
 
+# ---------- 16. Séances enregistrées (09/12/2026) ----------
+# Daniel enregistre ses cours et TD avec Recorder Plus (raccourcis « Début TD » / « Fin de td »). n8n reçoit l'audio
+# (/webhook/td-audio), le fait transcrire par Groq Whisper, puis l'IA en tire résumé, ce que le prof dit en plus du cours,
+# annonces, exos et où on s'est arrêté (table td_seances). Ici : sous-onglet de Réviser « 🎙️ Séances » (/webhook/seances).
+# La matière d'une séance vient de l'emploi du temps gardé par l'Organisateur (cache.cours, même origine), sinon de l'IA.
+SE_JS = r"""
+/* ---------- Séances enregistrées : transcription et résumé des cours et TD enregistrés ---------- */
+const SE_URL='https://n8n-production-bdf5.up.railway.app/webhook/seances';
+const SE={liste:lsGet('mt2e:seances',null),charge:false,err:'',tout:false,ouvert:null,texte:{},suppr:null,t:0,poll:0};
+const SE_ST={transcription:['⏳','Transcription…'],analyse:['🧠','Analyse…'],pret:['✅','Prête'],erreur:['⚠️','Erreur'],vide:['🔇','Rien entendu']};
+function sePost(b){return fetch(SE_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());}
+async function seCharger(){if(SE.charge)return;SE.charge=true;
+  try{const j=await sePost({action:'liste'});if(Array.isArray(j)){SE.liste=j;SE.err='';lsSet('mt2e:seances',j);}else if(!SE.liste)SE.liste=[];}
+  catch(e){SE.err='Pas de réseau : voici la dernière liste connue.';if(!SE.liste)SE.liste=[];}
+  SE.charge=false;SE.t=Date.now();if(route.v==='seances')render();
+  clearTimeout(SE.poll);if((SE.liste||[]).some(s=>['transcription','analyse'].includes(s.statut))&&route.v==='seances')SE.poll=setTimeout(seCharger,20000);}
+function seCours(s){try{const c=JSON.parse(localStorage.getItem('cache.cours')||'null');const items=(c&&c.items)||[];
+    const d=new Date(s.debut||s.fin).getTime(),f=new Date(s.fin).getTime();let best=null,bo=0;
+    items.forEach(x=>{const a=new Date(x.date_debut).getTime(),b=new Date(x.date_fin).getTime();const o=Math.min(b,f)-Math.max(a,d);if(o>bo){bo=o;best=x;}});return best;}catch(e){return null;}}
+function seMatiere(s){const c=seCours(s);const ia=s.analyse||{};return{nom:s.matiere||(c&&c.titre)||ia.matiere_probable||'',type:(c&&c.type)||ia.type||''};}
+function seDeLaMatiere(s){const m=seMatiere(s);const sj=ORG.sujet({matiere:m.nom,titre:(s.analyse&&s.analyse.matiere_probable)||''});return !!(sj&&sj.id===SUBJ.id);}
+function seHeure(iso){const d=new Date(iso);return d.getHours()+'h'+String(d.getMinutes()).padStart(2,'0');}
+function seDate(iso){return new Date(iso).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});}
+function seDuree(sec){const m=Math.round((sec||0)/60);return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min';}
+function seListe(titre,ic,l,cls){return l&&l.length?`<div class="x-se-bloc ${cls||''}"><b>${ic} ${titre}</b><ul>${l.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:'';}
+function seCarte(s){const m=seMatiere(s);const a=s.analyse||{};const st=SE_ST[s.statut]||['•',s.statut||''];const ouvert=SE.ouvert===s.id;
+  return `<section class="card x-se ${ouvert?'on':''}"><button class="x-se-tete" data-x="seOuvrir" data-id="${esc(s.id)}" aria-expanded="${ouvert}"><span class="x-se-ic">🎙️</span>
+    <span class="x-se-t"><b>${esc(m.nom||'Séance enregistrée')}${m.type?' · '+esc(m.type):''}</b><small>${esc(seDate(s.debut||s.fin))} · ${s.debut?seHeure(s.debut)+'–':''}${seHeure(s.fin)}${s.duree?' · '+seDuree(s.duree):''}</small></span>
+    <span class="chip ${s.statut==='pret'?'ok':s.statut==='erreur'?'warn':''}">${st[0]} ${st[1]}</span></button>
+    ${ouvert?`<div class="x-se-corps">${s.statut==='erreur'?`<p class="small mut">${esc(s.erreur||'Un problème est survenu.')}</p>`:''}${['transcription','analyse'].includes(s.statut)?'<p class="small mut">Le texte et le résumé arrivent dans 1 à 3 minutes (un peu plus pour un long cours).</p>':''}
+      ${a.resume?`<p>${esc(a.resume)}</p>`:''}
+      ${a.ou_on_en_est?`<div class="x-okbox">📍 Arrêté à : <b>${esc(a.ou_on_en_est)}</b><br><button class="x-link" data-go="ouj">Noter où j’en suis →</button></div>`:''}
+      ${seListe('À retenir pour le DS','⭐',a.a_retenir,'imp')}${seListe('Dit en plus du cours','💬',a.dit_en_plus,'plus')}${seListe('Annonces','📢',a.annonces,'ann')}${seListe('Exos','✏️',a.exos)}${seListe('Questions en classe','❓',a.questions)}
+      ${(a.sujets||[]).length?`<div class="x-exos mt8">${a.sujets.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:''}
+      <div class="btnrow mt12">${s.longueur?`<button class="btn ghost sm" style="flex:1" data-x="seTexte" data-id="${esc(s.id)}">${SE.texte[s.id]?'Masquer le texte':'📄 Texte complet'}</button>`:''}<button class="btn ghost sm" style="flex:1" data-x="seSuppr" data-id="${esc(s.id)}">${SE.suppr===s.id?'Confirmer la suppression':'🗑️ Supprimer'}</button></div>
+      ${SE.texte[s.id]?`<div class="x-se-texte">${esc(SE.texte[s.id]).replace(/\n/g,'<br>')}</div>`:''}</div>`:''}</section>`;}
+function seAide(){return `<details class="card x-se-aide" ${(SE.liste||[]).length?'':'open'}><summary><b>🎙️ Comment enregistrer une séance</b></summary><ol class="x-ess mt8">
+  <li>Au début du cours, lance le raccourci <b>« Début TD »</b> : Recorder Plus enregistre, même iPhone verrouillé.</li>
+  <li>À la fin, le raccourci <b>« Fin de td »</b> arrête l’enregistrement et envoie le fichier.</li>
+  <li>1 à 3 minutes après, la séance apparaît ici : résumé, ce que le prof a dit en plus du cours, annonces, exos.</li></ol>
+  <p class="small mut">Demande l’accord du prof avant d’enregistrer. La transcription (Groq Whisper) et le résumé restent gratuits.</p></details>`;}
+function vSeances(){if(!SE.charge&&Date.now()-SE.t>15000)setTimeout(seCharger,0);
+  const l=SE.liste||[];const mien=l.filter(seDeLaMatiere);const vue=SE.tout?l:mien;
+  return `<div class="fade"><div class="eyebrow">Réviser</div><h2 class="disp">Séances enregistrées</h2>
+  <p class="lead">Tes cours et TD enregistrés en classe, transcrits et résumés, avec ce que le prof a dit à l’oral et qui n’est pas dans le cours.</p>
+  <div class="x-tri"><span>Voir</span><button class="${!SE.tout?'on':''}" data-x="seTout" data-v="0">📚 ${esc(SUBJ.court||SUBJ.titre)} · ${mien.length}</button><button class="${SE.tout?'on':''}" data-x="seTout" data-v="1">🗂️ Toutes · ${l.length}</button><button data-x="seMaj" aria-label="Actualiser">↻</button></div>
+  ${SE.err?`<p class="small mut">${esc(SE.err)}</p>`:''}${SE.liste===null?'<p class="small mut">Chargement…</p>':''}
+  ${vue.length?vue.map(seCarte).join(''):SE.liste===null?'':`<section class="card"><p class="small mut">${l.length?'Aucune séance de cette matière pour l’instant. Touche « Toutes » pour voir les autres.':'Aucune séance enregistrée pour l’instant.'}</p></section>`}
+  ${seAide()}</div>`;}
+XA.seOuvrir=d=>{SE.ouvert=SE.ouvert===d.id?null:d.id;SE.suppr=null;render();};
+XA.seTout=d=>{SE.tout=d.v==='1';render();};
+XA.seMaj=()=>{SE.t=0;seCharger();};
+XA.seTexte=async d=>{if(SE.texte[d.id]){delete SE.texte[d.id];render();return;}
+  try{const j=await sePost({action:'texte',id:d.id});SE.texte[d.id]=j.texte||'(texte vide)';}catch(e){toast('Pas de réseau');}render();};
+XA.seSuppr=async d=>{if(SE.suppr!==d.id){SE.suppr=d.id;render();return;}
+  try{await sePost({action:'supprimer',id:d.id});SE.liste=(SE.liste||[]).filter(s=>s.id!==d.id);lsSet('mt2e:seances',SE.liste);toast('Séance supprimée');}catch(e){toast('Pas de réseau');}
+  SE.suppr=null;SE.ouvert=null;render();};
+"""
+i = html.index("/* exercice déroulé étape par étape")
+html = html[:i] + SE_JS + html[i:]
+html = remplacer(html, "const XREV_TOP=['ouj',", "const XREV_TOP=['ouj','seances',")
+html = remplacer(html, "const XSUB=[['ouj','📍 Où j’en suis'],", "const XSUB=[['ouj','📍 Où j’en suis'],['seances','🎙️ Séances'],")
+html = remplacer(html, "lib:vLib,ouj:vOuj,", "lib:vLib,ouj:vOuj,seances:vSeances,")
+html = remplacer(html, "const tiles=[['ouj','📍','Où j’en suis','TD, exos et cours : dis où tu en es, quand tu veux'],",
+  "const tiles=[['ouj','📍','Où j’en suis','TD, exos et cours : dis où tu en es, quand tu veux'],['seances','🎙️','Séances enregistrées','Tes cours et TD enregistrés : résumé et ce que le prof a dit en plus'],")
+SE_CSS = """.x-se{padding:0;overflow:hidden;margin-bottom:10px}
+.x-se-tete{display:flex;gap:10px;align-items:center;width:100%;padding:12px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.x-se-ic{flex:0 0 36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.x-se-t{flex:1;min-width:0}.x-se-t b{display:block;font-size:14.5px;line-height:1.3}.x-se-t small{color:var(--muted);font-size:12px}
+.x-se-tete .chip{flex:none;font-size:11px;white-space:nowrap}
+.x-se-corps{padding:0 14px 14px;border-top:1px solid var(--line)}.x-se-corps>p{margin:10px 0;line-height:1.5}
+.x-se-bloc{margin-top:10px}.x-se-bloc ul{margin:4px 0 0 18px;padding:0}.x-se-bloc li{margin:3px 0;font-size:14px;line-height:1.4}
+.x-se-bloc.plus{background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:12px;padding:8px 10px}
+.x-se-bloc.imp{background:color-mix(in srgb,#f59e0b 12%,transparent);border-radius:12px;padding:8px 10px}
+.x-se-texte{margin-top:10px;max-height:50vh;overflow:auto;font-size:13.5px;line-height:1.55;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--muted) 9%,transparent)}
+.x-se-aide summary{cursor:pointer;list-style:none}.x-se-aide summary::-webkit-details-marker{display:none}
+"""
+html = remplacer(html, "</style>\n", SE_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
