@@ -39,8 +39,8 @@
       la refaire plus tard (synchronisée entre appareils). La partie d'une carte vient de son chapitre :
       dans FORMULAS, « m » = l'id du chapitre ; dans XFLASH, « topic » = le titre du chapitre (ou son
       début ; sinon la carte est rangée dans « Autres cartes »).
-    - Onglet TD : préparer chaque TD la veille (pré-test, l'essentiel, exercice
-      corrigé pas à pas, bilan). Les TD d'id « td1 », « td2 »… sont ouverts directement
+    - Onglet TD : préparer chaque TD la veille, d'après ses exos (XTD.exos) : ce que demande le TD →
+      le cours des notions utiles → QCM sur ces notions → exos corrigés pas à pas → bilan. Les TD d'id « td1 », « td2 »… sont ouverts directement
       depuis l'agenda (« Préparer le TD 2 »).
     - Onglet DS : 3 séances de 30 min (la 3e est un mini DS blanc).
 
@@ -299,9 +299,20 @@ const EXERCICES = [
    - mods = (facultatif) TOUS les chapitres utilisés par le TD, s'il y en a plusieurs.
    - notions = (facultatif, plus précis) les ids des notions utilisées par le TD.
      → C'est ce lien qui permet à l'app de dire, pour le DS, quels cours revoir et lesquels laisser.
-   - pre = ids de 3 questions de pré-test, ess = clé dans XESS, ex = id de l'exercice corrigé. */
+   - pre = ids de questions à mettre en tête du QCM du TD, ess = clé dans XESS, ex = id de l'exercice corrigé principal.
+   - exos = (recommandé) les exos du TD un par un : { n, titre, type, notions, ex }.
+       type : "cours" (question de cours), "application" (calcul), "methode" (raisonnement, démarche)
+              ou "graphe" (lire un graphe, un schéma, un abaque) ;
+       notions : les ids des notions dont CET exo a besoin ; ex : l'id de son corrigé dans EXERCICES.
+     → « Préparer le TD » devient : ce que demandent les exos → le cours de ces notions (📖 à savoir par cœur
+       pour les questions de cours, 🧮 formules pour les calculs) → un QCM sur ces notions → les exos corrigés → bilan.
+       Sans « exos », l'app les déduit des exercices titrés « TD n — Exercice k » (étapes avec calcul = application). */
 const XTD = [
-  { id: "td1", title: "TD 1 — Loi de Fourier et résistance", mod: "bases", notions: ["fourier", "resistance"], pre: ["q1", "q2", "q3"], ess: "bases", abq: [], ex: "td1-mur" },
+  { id: "td1", title: "TD 1 — Loi de Fourier et résistance", mod: "bases", notions: ["fourier", "resistance"], pre: ["q1", "q2", "q3"], ess: "bases", abq: [], ex: "td1-mur",
+    exos: [
+      { n: 1, titre: "Flux à travers un mur en béton", type: "application", notions: ["fourier", "resistance"], ex: "td1-mur" },
+      { n: 2, titre: "Pourquoi la laine de verre isole mieux que le béton ?", type: "cours", notions: ["fourier"] }
+    ] },
   { id: "td2", title: "TD 2 — Parois composées", mod: "parois", mods: ["bases", "parois"], pre: ["q4", "q5", "q7"], ess: "parois", abq: [], ex: "td2-double" }
 ];
 
@@ -480,7 +491,7 @@ const XVARIANTES = {
   EXERCICES.forEach(function (e) { eid[e.id] = 1; if (!ids[e.m]) err.push('Exercice ' + e.id + ' : module « ' + e.m + ' » inconnu.'); if (!e.etapes || !e.etapes.length) err.push('Exercice ' + e.id + ' : aucune étape.'); });
   var nds = EXERCICES.filter(function (e) { return /^DS\s*\d{4}/i.test(e.titre); }).length;
   ok.push(EXERCICES.length + ' exercices corrigés (dont ' + nds + ' de vrais DS)');
-  if (typeof XTD !== 'undefined') { XTD.forEach(function (t) { if (!eid[t.ex]) err.push('TD ' + t.id + ' : exercice « ' + t.ex + ' » introuvable.'); if (!ids[t.mod]) err.push('TD ' + t.id + ' : module « ' + t.mod + ' » inconnu.'); (t.pre || []).forEach(function (p) { if (!qid[p]) err.push('TD ' + t.id + ' : question « ' + p + ' » introuvable.'); }); if (typeof XESS !== 'undefined' && t.ess && !XESS[t.ess]) err.push('TD ' + t.id + ' : « ' + t.ess + ' » absent de XESS.'); (t.mods || []).forEach(function (m) { if (!ids[m]) err.push('TD ' + t.id + ' : chapitre « ' + m + ' » (mods) inconnu.'); }); (t.notions || []).forEach(function (n) { if (!nids[n]) err.push('TD ' + t.id + ' : notion « ' + n + ' » inconnue.'); }); }); if (!XTD.some(function (t) { return /^td\d+$/.test(t.id) || /^TD\s*\d+/i.test(t.title || ''); })) err.push('Aucun TD numéroté (id td1, td2… ou titre « TD 1 — … ») : l’app ne pourra pas dire quoi réviser pour le DS.'); ok.push(XTD.length + ' TD à préparer'); }
+  if (typeof XTD !== 'undefined') { XTD.forEach(function (t) { if (!eid[t.ex]) err.push('TD ' + t.id + ' : exercice « ' + t.ex + ' » introuvable.'); if (!ids[t.mod]) err.push('TD ' + t.id + ' : module « ' + t.mod + ' » inconnu.'); (t.pre || []).forEach(function (p) { if (!qid[p]) err.push('TD ' + t.id + ' : question « ' + p + ' » introuvable.'); }); if (typeof XESS !== 'undefined' && t.ess && !XESS[t.ess]) err.push('TD ' + t.id + ' : « ' + t.ess + ' » absent de XESS.'); (t.mods || []).forEach(function (m) { if (!ids[m]) err.push('TD ' + t.id + ' : chapitre « ' + m + ' » (mods) inconnu.'); }); (t.notions || []).forEach(function (n) { if (!nids[n]) err.push('TD ' + t.id + ' : notion « ' + n + ' » inconnue.'); }); (t.exos || []).forEach(function (x) { if (['cours', 'application', 'methode', 'graphe'].indexOf(x.type) < 0) err.push('TD ' + t.id + ', exo ' + x.n + ' : type « ' + x.type + ' » (cours, application, methode ou graphe).'); (x.notions || []).forEach(function (n) { if (!nids[n]) err.push('TD ' + t.id + ', exo ' + x.n + ' : notion « ' + n + ' » inconnue.'); }); if (x.ex && !eid[x.ex]) err.push('TD ' + t.id + ', exo ' + x.n + ' : corrigé « ' + x.ex + ' » introuvable.'); }); }); if (!XTD.some(function (t) { return /^td\d+$/.test(t.id) || /^TD\s*\d+/i.test(t.title || ''); })) err.push('Aucun TD numéroté (id td1, td2… ou titre « TD 1 — … ») : l’app ne pourra pas dire quoi réviser pour le DS.'); ok.push(XTD.length + ' TD à préparer'); }
   if (!EXERCICES.length) err.push('Sans exercice corrigé, les parties 2 à 4 seront vides.');
   /* Schémas, application, 1re action, variantes */
   var sid = {}, apercu = '';
