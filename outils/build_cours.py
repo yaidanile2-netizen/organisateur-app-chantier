@@ -636,5 +636,56 @@ html.sombre .card,html.sombre .x-tile{box-shadow:0 10px 28px -16px rgba(0,0,0,.8
 """
 html = remplacer(html, "</style>\n", DESIGN_CSS + "</style>\n")
 
+# ---------- 12. Ergonomie téléphone (08/12/2026) ----------
+# Dans l'Organisateur, l'app de révision est un cadre entre la barre du haut et la barre d'onglets de l'app :
+# en-tête compact, barre Accueil/TD/DS/Réviser en « dock » flottant arrondi (plus de bande vide sous les
+# boutons ni de double barre collée), contenu plus large. Ouvert seul, même dock au-dessus de la zone du geste.
+ERGO_CSS = """
+/* ===== Ergonomie téléphone (08/12/2026) ===== */
+header{background:linear-gradient(135deg,var(--night),color-mix(in srgb,var(--night) 72%,var(--accent)))}
+.hd-in{padding:10px 14px;gap:10px}
+.hd-t{min-width:0}
+.hd-t .disp{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-back{padding:7px 12px;font-size:13px;flex:0 0 auto}
+.spectrum-stripe{height:3px}
+main{padding:16px 14px 24px}
+nav.bottom{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;padding:5px;border-radius:20px;border:1px solid rgba(255,255,255,.08);
+  background:color-mix(in srgb,var(--night) 88%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 14px 32px -12px rgba(0,0,0,.6)}
+nav.bottom .in{gap:4px}
+nav.bottom button{margin:0;min-height:48px;padding:6px 4px 5px;border-radius:15px;gap:2px;font-size:10.5px;color:rgba(255,255,255,.62)}
+nav.bottom button svg{width:20px;height:20px;stroke:currentColor}
+nav.bottom button.on{background:var(--grad);color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 75%,transparent)}
+nav.bottom button.on svg{stroke:#fff}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.x-sub{position:sticky;top:0;z-index:20;margin:-6px -14px 12px;padding:8px 14px;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.x-sub button{padding:7px 12px;font-size:13px}
+/* Dans l'Organisateur : en-tête plus bas, pas de zone du geste (la barre de l'app est en dessous) */
+html.integre header{padding-top:0;position:sticky}
+html.integre .hd-in{padding:8px 12px}
+html.integre .logo-sign{width:30px;height:30px}
+html.integre .hd-t .disp{font-size:15px}
+html.integre .hd-t small{font-size:11px}
+/* Plus de double barre : dans l'Organisateur, Accueil / TD / DS / Réviser passent en haut, dans l'en-tête */
+html.integre nav.bottom{position:static;left:auto;right:auto;bottom:auto;max-width:none;margin:0;padding:0 10px 8px;border:0;border-radius:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+html.integre nav.bottom .in{max-width:980px;margin:0 auto;gap:6px;padding:3px;border-radius:14px;background:rgba(255,255,255,.08)}
+html.integre nav.bottom button{min-height:36px;flex-direction:row;justify-content:center;gap:6px;padding:6px 4px;border-radius:11px;font-size:12.5px}
+html.integre nav.bottom button svg{width:17px;height:17px}
+html.integre body{padding-bottom:24px}
+html.integre .x-sub{top:var(--hd-h,0px)}
+.x-toast{bottom:calc(92px + env(safe-area-inset-bottom))!important}
+html.integre .x-toast{bottom:16px!important}
+@media(min-width:900px){nav.bottom{max-width:620px}}
+"""
+ERGO_HEAD = """<script>/* dans l'Organisateur (cadre) : mise en page compacte */try{if(window.parent!==window)document.documentElement.classList.add('integre');}catch(e){document.documentElement.classList.add('integre');}</script>
+"""
+ERGO_JS = """<script>/* dans l'Organisateur : la barre Accueil/TD/DS/Réviser va dans l'en-tête (une seule barre en bas : celle de l'app) */
+(function(){if(!document.documentElement.classList.contains('integre'))return;var h=document.querySelector('header'),n=document.querySelector('nav.bottom');if(h&&n)h.appendChild(n);
+function mesure(){if(h)document.documentElement.style.setProperty('--hd-h',h.offsetHeight+'px');}mesure();if(window.ResizeObserver&&h)new ResizeObserver(mesure).observe(h);window.addEventListener('resize',mesure);})();
+</script>
+"""
+html = remplacer(html, "</body>", ERGO_JS + "</body>")
+html = remplacer(html, "</style>\n", ERGO_CSS + "</style>\n" + ERGO_HEAD)
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
