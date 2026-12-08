@@ -657,6 +657,26 @@ html.sombre .xs-svg{padding:4px}
 .x-ouj-f .x-field{display:block;margin-bottom:10px}.x-ouj-f .x-field>span{display:block;margin-bottom:4px}
 .x-ouj-f input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink)}
 .x-ouj-row{display:flex;gap:10px}.x-ouj-row .x-field{flex:1;min-width:0}
+
+/* ===== Design moderne et coloré (08/12/2026) ===== */
+:root{--grad:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent-hi,var(--accent)) 70%,#a855f7));--radius:18px}
+.card,.x-tile{border-radius:18px;box-shadow:0 8px 24px -14px color-mix(in srgb,var(--accent) 35%,transparent),0 1px 2px rgba(0,0,0,.04)}
+.x-tile{transition:transform .12s}.x-tile:active{transform:scale(.98)}
+.btn{border-radius:14px}
+.btn.primary,.x-cta,.xs-b.pl,.xd-b{background:var(--grad);box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+.btn.primary:hover{background:var(--grad);filter:brightness(1.05)}
+.btn.green{background:linear-gradient(135deg,var(--green),color-mix(in srgb,var(--green) 65%,#0f766e));box-shadow:0 6px 16px -6px color-mix(in srgb,var(--green) 60%,transparent)}
+.x-sub button{border-radius:999px;transition:background .15s,color .15s}
+.x-sub button.on,.x-seg button.on,.x-segw button.on,.x-fparts .chip.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 5px 14px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+.stepnum,.x-snum{background:var(--grad)}
+nav.bottom{border-top:0;background:color-mix(in srgb,var(--night) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -8px 24px -16px rgba(0,0,0,.5)}
+nav.bottom button{border-radius:14px;margin:4px 2px;transition:background .2s,color .2s}
+nav.bottom button.on{background:color-mix(in srgb,var(--accent-hi,var(--accent)) 22%,transparent);color:#fff}
+nav.bottom button.on svg{stroke:#fff}
+.opt{border-radius:14px}.opt.good .k,.opt.bad .k{box-shadow:0 4px 10px -4px rgba(0,0,0,.3)}
+.chip{font-weight:700}
+.timer,.x-stimer{background:var(--grad)}
+html.sombre .card,html.sombre .x-tile{box-shadow:0 10px 28px -16px rgba(0,0,0,.8)}
 </style>
 <script>/* mode sombre : appliqué avant l'affichage (même choix que l'app) */
 (function(){try{var t=localStorage.getItem('app.theme');var s=t==='sombre'||(t!=='clair'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(s)document.documentElement.classList.add('sombre');}catch(e){}})();
