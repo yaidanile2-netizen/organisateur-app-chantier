@@ -1225,8 +1225,8 @@
 /* Bande de la semaine (vue Jour) : tous les événements, touchables */
 .sem {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  grid-template-columns: 22px repeat(7, minmax(0, 1fr));
+  gap: 3px;
   margin: 4px 0 12px;
 }
 .sem-jour {
@@ -1898,3 +1898,82 @@
   .theme-menu button.actif { background: #25234a; }
   .theme-menu button .theme-coche { color: #a5b4fc; }
 }
+
+/* Bande de la semaine à l'échelle des heures (08/12/2026) : un cours de 16h à 18h se voit en bas de la colonne. */
+.sem-heures { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; }
+.sem-tete-vide { height: 36px; flex: 0 0 auto; }
+.sem-corps { position: relative; flex: 0 0 auto; }
+.sem-heures .sem-corps span {
+  position: absolute;
+  right: 2px;
+  transform: translateY(-50%);
+  font-size: 9px;
+  font-weight: 600;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+.sem-jour { gap: 4px; }
+.sem-jour .sem-corps { cursor: pointer; }
+.sem-ligne { position: absolute; left: 0; right: 0; border-top: 1px dashed #e2e3e8; }
+/* La journée de cours, du premier au dernier cours : un fond léger qui montre jusqu'où elle va, pauses comprises. */
+.sem-journee {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 6px;
+  background: repeating-linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0 4px, transparent 4px 8px);
+  border-left: 2px solid rgba(79, 70, 229, 0.45);
+}
+.sem-jour .sem-ev {
+  position: absolute;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  padding: 2px 0;
+  overflow: hidden;
+  z-index: 1;
+}
+.sem-jour .sem-ev.saute { opacity: 0.35; border-style: dashed; }
+.sem-fin {
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: -0.3px;
+  margin: 0 -2px;
+  font-weight: 800;
+  color: #4f46e5;
+  white-space: nowrap;
+}
+.day-journee {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 13.5px;
+}
+.day-trou {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  padding: 4px 0 4px 62px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.day-trou span {
+  border-left: 2px dashed #d1d5db;
+  padding-left: 10px;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+}
+@media (prefers-color-scheme: dark) {
+  .sem-ligne { border-top-color: #2a2a2d; }
+  .sem-heures .sem-corps span { color: #6b7280; }
+  .sem-journee { background: repeating-linear-gradient(135deg, rgba(165, 180, 252, 0.1) 0 4px, transparent 4px 8px); border-left-color: rgba(165, 180, 252, 0.5); }
+  .sem-fin { color: #a5b4fc; }
+  .day-journee { background: #1e1b4b; color: #c7d2fe; }
+  .day-trou { color: #9ca3af; }
+  .day-trou span { border-left-color: #3a3a3f; }
+}
+.sem-jour .sem-tete { height: 36px; box-sizing: border-box; justify-content: center; flex: 0 0 auto; }

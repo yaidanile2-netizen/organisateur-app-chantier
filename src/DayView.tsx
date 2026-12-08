@@ -1,7 +1,7 @@
 import { TYPES, changementsDu, coursSaute, effetsTexte, stockJours } from './jours'
 import { BoutonRepli } from './Repliable'
 import { useRepli } from './repli'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
     creerTache,
     getCategories,
@@ -50,6 +50,66 @@ function visuel(it: Item): { couleur: string; emoji: string } {
     }
     if (it.data.description?.includes(MARQUEUR_ETUDE)) return { couleur: '#6366f1', emoji: '📖' }
     return { couleur: it.data.categorie_couleur || '#4f46e5', emoji: '📌' }
+}
+
+// ---------- Bande de la semaine à l'échelle des heures (08/12/2026) ----------
+// Chaque événement occupe la hauteur de sa durée : une journée de cours de 8h à 18h se voit jusqu'à 18h,
+// même avec seulement deux cours (demande de Daniel : il avait l'impression de finir à midi).
+const PX_HEURE = 20
+const heureDe = (d: Date) => d.getHours() + d.getMinutes() / 60
+const finDe = (it: Item): Date | null => it.fin ?? (it.debut ? new Date(it.debut.getTime() + 30 * 60000) : null)
+
+/** Les heures à afficher pour la semaine : au moins 8h–18h, élargies aux événements. */
+function bornesSemaine(items: Item[]): [number, number] {
+    let min = 8
+    let max = 18
+    for (const it of items) {
+        const f = finDe(it)
+        if (!it.debut || !f) continue
+        min = Math.min(min, Math.floor(heureDe(it.debut)))
+        max = Math.max(max, memeJour(it.debut, f) ? Math.ceil(heureDe(f)) : 24)
+    }
+    return [Math.max(0, min), Math.min(24, max)]
+}
+
+/** Côte à côte quand deux événements se chevauchent : couloir de chacun et nombre de couloirs. */
+function couloirs(items: Item[]): Map<Item, { n: number; sur: number }> {
+    const res = new Map<Item, { n: number; sur: number }>()
+    const fins: number[] = []
+    const groupe: Item[] = []
+    let finGroupe = 0
+    const fermer = () => {
+        const sur = Math.max(1, fins.length)
+        for (const g of groupe) res.set(g, { n: res.get(g)!.n, sur })
+        groupe.length = 0
+        fins.length = 0
+    }
+    for (const it of items.filter((i) => i.debut).sort((a, b) => a.debut!.getTime() - b.debut!.getTime())) {
+        const d = it.debut!.getTime()
+        const f = finDe(it)!.getTime()
+        if (groupe.length && d >= finGroupe) fermer()
+        let n = fins.findIndex((x) => x <= d)
+        if (n < 0) n = fins.length
+        fins[n] = f
+        res.set(it, { n, sur: 1 })
+        groupe.push(it)
+        finGroupe = Math.max(groupe.length > 1 ? finGroupe : 0, f)
+    }
+    fermer()
+    return res
+}
+
+/** Résumé d'une journée de cours : de quelle heure à quelle heure, et les vraies pauses. */
+function journeeDeCours(items: Item[]): { debut: Date; fin: Date; pauses: { de: Date; a: Date }[] } | null {
+    const cours = items.filter((i) => i.type === 'cours' && !coursSaute(i.data)).sort((a, b) => a.debut!.getTime() - b.debut!.getTime())
+    if (!cours.length) return null
+    const pauses: { de: Date; a: Date }[] = []
+    let fin = cours[0].fin!
+    for (const c of cours.slice(1)) {
+        if (c.debut!.getTime() - fin.getTime() >= 45 * 60000) pauses.push({ de: fin, a: c.debut! })
+        if (c.fin! > fin) fin = c.fin!
+    }
+    return { debut: cours[0].debut!, fin, pauses }
 }
 
 function estAujourdhui(date: Date): boolean {
@@ -136,6 +196,11 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
         return { jour, items: itemsDe(jour) }
     })
 
+    const [hMin, hMax] = bornesSemaine(toutes.filter((i) => i.debut && semaine.some((j) => memeJour(i.debut!, j.jour))))
+    const hauteur = (hMax - hMin) * PX_HEURE
+    const graduations = Array.from({ length: Math.floor((hMax - hMin) / 2) + 1 }, (_, i) => hMin + i * 2).filter((h) => h <= hMax)
+    const journee = journeeDeCours(items)
+
     function ouvrirDetail(item: Item) {
         setDetail({ item, maintenant: Date.now() })
     }
@@ -206,37 +271,65 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
             {ouvert && (
                 <>
             <div className="sem" role="list" aria-label="Semaine">
+                <div className="sem-heures" aria-hidden="true">
+                    <div className="sem-tete-vide" />
+                    <div className="sem-corps" style={{ height: hauteur }}>
+                        {graduations.map((h) => (
+                            <span key={h} style={{ top: (h - hMin) * PX_HEURE }}>
+                                {h}h
+                            </span>
+                        ))}
+                    </div>
+                </div>
                 {semaine.map(({ jour, items: duJour }) => {
                     const choisi = memeJour(jour, date)
+                    const places = couloirs(duJour)
+                    const jc = journeeDeCours(duJour)
                     return (
                         <div key={jour.toDateString()} className={`sem-jour ${choisi ? 'choisi' : ''} ${estAujourdhui(jour) ? 'auj' : ''}`} role="listitem">
-                            <button className="sem-tete" onClick={() => setDate(new Date(jour))} aria-label={dateLabelFormat.format(jour)}>
+                            <button className="sem-tete" onClick={() => setDate(new Date(jour))} aria-label={`${dateLabelFormat.format(jour)}${jc ? `, cours de ${heureCourte(jc.debut)} à ${heureCourte(jc.fin)}` : ''}`}>
                                 <span>{JOURS[(jour.getDay() + 6) % 7]}</span>
                                 <b>{jour.getDate()}</b>
                             </button>
-                            {duJour.slice(0, 4).map((it) => {
-                                const v = visuel(it)
-                                return (
-                                    <button
-                                        key={`${it.type}-${it.data.id}`}
-                                        className={`sem-ev ${it.type === 'tache' && it.data.statut === 'fait' ? 'fait' : ''}`}
-                                        style={{ '--ev': v.couleur } as React.CSSProperties}
-                                        onClick={() => {
-                                            setDate(new Date(jour))
-                                            ouvrirDetail(it)
-                                        }}
-                                        title={it.data.titre}
-                                    >
-                                        <span className={it.type === 'cours' ? 'sem-type' : ''}>{v.emoji}</span>
-                                        <small>{it.debut ? heureCourte(it.debut) : ''}</small>
-                                    </button>
-                                )
-                            })}
-                            {duJour.length > 4 && (
-                                <button className="sem-plus" onClick={() => setDate(new Date(jour))}>
-                                    +{duJour.length - 4}
-                                </button>
-                            )}
+                            <div className="sem-corps" style={{ height: hauteur }} onClick={() => setDate(new Date(jour))}>
+                                {graduations.map((h) => (
+                                    <i key={h} className="sem-ligne" style={{ top: (h - hMin) * PX_HEURE }} />
+                                ))}
+                                {jc && <i className="sem-journee" style={{ top: (heureDe(jc.debut) - hMin) * PX_HEURE, height: (heureDe(jc.fin) - heureDe(jc.debut)) * PX_HEURE }} title={`Cours de ${heureCourte(jc.debut)} à ${heureCourte(jc.fin)}`} />}
+                                {duJour.map((it) => {
+                                    const v = visuel(it)
+                                    const f = finDe(it)!
+                                    const debutH = Math.max(hMin, heureDe(it.debut!))
+                                    const finH = memeJour(it.debut!, f) ? Math.min(hMax, heureDe(f)) : hMax
+                                    const haut = Math.max(14, (finH - debutH) * PX_HEURE - 1)
+                                    const pl = places.get(it) ?? { n: 0, sur: 1 }
+                                    return (
+                                        <button
+                                            key={`${it.type}-${it.data.id}`}
+                                            className={`sem-ev ${it.type === 'tache' && it.data.statut === 'fait' ? 'fait' : ''}${it.type === 'cours' && coursSaute(it.data) ? ' saute' : ''}`}
+                                            style={
+                                                {
+                                                    '--ev': v.couleur,
+                                                    top: (debutH - hMin) * PX_HEURE,
+                                                    height: haut,
+                                                    left: `calc(${(pl.n / pl.sur) * 100}% + 1px)`,
+                                                    width: `calc(${100 / pl.sur}% - 2px)`,
+                                                } as React.CSSProperties
+                                            }
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                setDate(new Date(jour))
+                                                ouvrirDetail(it)
+                                            }}
+                                            title={`${heureCourte(it.debut!)}–${heureCourte(f)} · ${it.type === 'cours' ? nomModule(it.data.titre) : it.data.titre}`}
+                                        >
+                                            {haut >= 16 && <span className={it.type === 'cours' ? 'sem-type' : ''}>{v.emoji}</span>}
+                                            {haut >= 30 && pl.sur === 1 && <small>{heureCourte(it.debut!)}</small>}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                            {jc && <small className="sem-fin" title={`Fin des cours à ${heureCourte(jc.fin)}`}>{heureCourte(jc.fin)}</small>}
                         </div>
                     )
                 })}
@@ -265,11 +358,32 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                 <p className="muted">Rien de prévu ce jour-là.</p>
             )}
 
+            {!chargement && !erreur && journee && (
+                <p className="day-journee">
+                    🎓 Cours de <b>{heureCourte(journee.debut)}</b> à <b>{heureCourte(journee.fin)}</b>
+                    {journee.pauses.length > 0 && ` · pause ${journee.pauses.map((p) => `${heureCourte(p.de)}–${heureCourte(p.a)}`).join(', ')}`}
+                </p>
+            )}
+
             {!chargement && !erreur && items.length > 0 && (
                 <ul className="day-list">
-                    {items.map((item) => (
+                    {items.map((item, i) => (
+                        <Fragment key={`${item.type}-${item.data.id}`}>
+                        {(() => {
+                            // Un trou d'au moins 45 min avant cet élément : on l'affiche (« pause de 4 h »).
+                            if (!item.debut || i === 0) return null
+                            const finAvant = Math.max(...items.slice(0, i).map((x) => finDe(x)?.getTime() ?? 0))
+                            const trou = item.debut.getTime() - finAvant
+                            if (finAvant <= 0 || trou < 45 * 60000) return null
+                            return (
+                                <li className="day-trou" aria-label={`Rien de ${heureFormat.format(new Date(finAvant))} à ${heureFormat.format(item.debut)}`}>
+                                    <span>
+                                        ⏸ {duree(trou / 60000)} sans rien · {heureCourte(new Date(finAvant))}–{heureCourte(item.debut)}
+                                    </span>
+                                </li>
+                            )
+                        })()}
                         <li
-                            key={`${item.type}-${item.data.id}`}
                             className={`day-item ${item.type === 'cours' ? 'day-item-cours' : ''}${item.type === 'cours' && coursSaute(item.data) ? ' ev-saute' : ''}`}
                             title={item.type === 'cours' && coursSaute(item.data) ? 'Tu as noté que ce cours n’a pas lieu (ou que tu n’y vas pas)' : undefined}
                             style={
@@ -313,6 +427,7 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                                 ›
                             </span>
                         </li>
+                        </Fragment>
                     ))}
                 </ul>
             )}
