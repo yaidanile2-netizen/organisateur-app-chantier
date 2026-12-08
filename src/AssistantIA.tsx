@@ -1,12 +1,13 @@
 import { ajouterNote, demandeDeNote } from './notes'
 import { appliquerProgrammeAnnonce } from './replanifier'
 import { noterProgramme } from './suiviTD'
+import { noterAvancementDit } from './AvancementTD'
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './assistant.css'
 import { envoyerNutrition, type ReponseNutrition } from './api'
 import { preparerPhoto, type PhotoRepas } from './photo'
 import { ecouter, emettre } from './evenements'
-import { demandeDeRetenir, demanderIA, ecrireHistorique, executerAction, extraireProgrammes, extraireSouvenirs, fil as filIA, lireHistorique, memoire, oublier, retenir, type Message } from './ia'
+import { demandeDeRetenir, demanderIA, ecrireHistorique, executerAction, extraireAvancements, extraireProgrammes, extraireSouvenirs, fil as filIA, lireHistorique, memoire, oublier, retenir, type Message } from './ia'
 
 const NOMS: Record<string, string> = { agenda: 'Agenda', muscu: 'Muscu', nutrition: 'Nutrition', cours: 'Cours' }
 
@@ -334,6 +335,20 @@ export default function AssistantIA({ ecran }: { ecran: string }) {
                 r.reponse = extraireSouvenirs(r.reponse || '')
                 const { texte: sansProgramme, programmes } = extraireProgrammes(r.reponse)
                 r.reponse = sansProgramme || (programmes.length ? 'C’est noté, je mets à jour ton programme de révision.' : sansProgramme)
+                // Avancement dit à l'assistant (TD, exos, cours) : noté tout de suite dans la carte Avancement.
+                const { texte: sansAvancement, avancements } = extraireAvancements(r.reponse)
+                r.reponse = sansAvancement || (avancements.length ? 'C’est noté.' : sansAvancement)
+                if (avancements.length) {
+                    const bilans: string[] = []
+                    for (const av of avancements) {
+                        try {
+                            bilans.push(noterAvancementDit(av))
+                        } catch {
+                            bilans.push(`⚠️ ${av.matiere} : je n’ai pas pu noter l’avancement`)
+                        }
+                    }
+                    r.reponse = `${r.reponse}\n\n${bilans.join('\n')}`
+                }
                 const nouveaux = memoire.lire().souvenirs.slice(avant)
                 if (nouveaux.length) r.reponse = `${r.reponse}\n\n🧠 Je retiens : ${nouveaux.map((x) => x.texte).join(' · ')}`
                 const idr = id()

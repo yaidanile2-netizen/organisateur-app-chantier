@@ -372,6 +372,38 @@ export function repondre(q: Question, r: Reponse): void {
     })
 }
 
+// ---------- Dire où j'en suis à tout moment (08/12/2026) ----------
+// Sans attendre la question de fin de TD : depuis la carte Avancement, l'assistant ou l'onglet Cours.
+
+export type PositionDite = { td: number; jusqua: number; total?: number; revoir?: number[]; importants?: number[]; compris?: number[] }
+
+/** Note « TD n, jusqu'à l'exo k » pour une matière. `cle` : la matière exacte si on la connaît. Renvoie sa clé. */
+export function noterPosition(matiere: string, p: PositionDite, cle?: string, date = new Date()): string {
+    const td = Math.max(1, Math.min(40, Math.round(p.td)))
+    const jusqua = Math.max(0, Math.min(40, Math.round(p.jusqua)))
+    const cleMat = (cle && lireAvancement().matieres[cle] ? cle : undefined) ?? (trouverMatiereCle(lireAvancement(), matiere) || cleMatiere(matiere))
+    modifierAvancement((a) => {
+        const m: SuiviMatiere = a.matieres[cleMat] ?? { nom: matiere, tds: {}, seances: [] }
+        const info: InfoTD = m.tds[td] ?? { exos: {} }
+        if (p.total && p.total > 0) info.total = Math.min(40, Math.round(p.total))
+        for (let e = 1; e <= jusqua; e++) if (!info.exos[e]) info.exos[e] = 'fait'
+        for (const e of p.compris ?? []) if (e > 0 && e <= 40) info.exos[e] = 'compris'
+        for (const e of p.revoir ?? []) if (e > 0 && e <= 40) info.exos[e] = 'revoir'
+        if (p.importants?.length) info.importants = { ...info.importants, ...Object.fromEntries(p.importants.filter((e) => e > 0 && e <= 40).map((e) => [e, true as const])) }
+        m.tds[td] = info
+        // Les TD d'avant sont finis.
+        for (const [k, autre] of Object.entries(m.tds)) {
+            const n = Number(k)
+            if (n < td && autre.total) for (let e = 1; e <= autre.total; e++) if (!autre.exos[e]) autre.exos[e] = 'fait'
+        }
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+        m.seances = [...m.seances, { cle: `dit|${id}`, date: date.toISOString(), td, jusqua }].slice(-60)
+        a.matieres[cleMat] = m
+        return a
+    })
+    return cleMat
+}
+
 /** Compare deux repères de cours (« 3.3.2 » > « 3.2 ») ; 0 si on ne sait pas. */
 export function comparerParties(x: string, y: string): number {
     const a = x.split('.').map(Number)
@@ -390,10 +422,10 @@ export function partieDe(texte: string): string | undefined {
 }
 
 /** Note l'avancement du cours (texte libre). `q` : la question de fin de TD à laquelle ça répond, s'il y en a une. */
-export function noterCours(matiere: string, texte: string, q?: Question, date = new Date()): string {
+export function noterCours(matiere: string, texte: string, q?: Question, date = new Date(), cle?: string): string {
     const t = texte.trim()
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-    const cleMat = q?.cleMat ?? (trouverMatiereCle(lireAvancement(), matiere) || cleMatiere(matiere))
+    const cleMat = q?.cleMat ?? (cle && lireAvancement().matieres[cle] ? cle : undefined) ?? (trouverMatiereCle(lireAvancement(), matiere) || cleMatiere(matiere))
     modifierAvancement((a) => {
         const m: SuiviMatiere = a.matieres[cleMat] ?? { nom: q?.matiere ?? matiere, tds: {}, seances: [] }
         m.cours = [...(m.cours ?? []), { id, cle: q?.cle, date: (q?.fin ?? date).toISOString(), texte: t.slice(0, 600), partie: partieDe(t) }].slice(-40)

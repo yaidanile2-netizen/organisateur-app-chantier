@@ -544,3 +544,31 @@
   .av-prog-ligne { background: #1e1b4b; color: #c7d2fe; }
   .av-cours-champ select { background: #1f1f22; border-color: #3a3a3e; }
 }
+
+/* Dire où j'en suis à tout moment (08/12/2026) */
+.av-position {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.av-aide {
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+.av-bilan {
+  font-size: 13px;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+@media (prefers-color-scheme: dark) {
+  .av-bilan {
+    background: #0f2a20;
+    color: #a7f3d0;
+  }
+}

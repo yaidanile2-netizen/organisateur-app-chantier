@@ -3,7 +3,7 @@ import { getCoursEntre, getTachesEntre } from './api'
 import { ecouter, type ItemRevision } from './evenements'
 import { fournirContexte } from './ia'
 import { programmeRevision } from './revision'
-import { QuestionsTD } from './AvancementTD'
+import { noterAvancementDit, QuestionsTD, type AvancementDit } from './AvancementTD'
 import { previsionsDS, resumeAvancement, synchroniserAvancement } from './suiviTD'
 import { ecouterTheme, estSombre, lireTheme } from './theme'
 
@@ -44,6 +44,12 @@ export default function CoursView({ actif }: { actif: boolean }) {
     useEffect(() => {
         if (actif) setMonte(true)
     }, [actif])
+
+    // « 📍 Dire où j'en suis » dans l'app de révision : c'est l'Organisateur qui note (avancement synchronisé).
+    useEffect(() => {
+        const w = window as Window & { Organisateur?: { noterAvancement: (d: AvancementDit) => string } }
+        w.Organisateur = { ...w.Organisateur, noterAvancement: (d) => noterAvancementDit(d) }
+    }, [])
 
     // Programme de révision : les blocs d'étude d'aujourd'hui (ou les prochains).
     useEffect(() => {

@@ -9,6 +9,7 @@ import {
     definirExo,
     dernierCours,
     noterCours,
+    noterPosition,
     noterProgramme,
     programmeAnnonce,
     supprimerProgramme,
@@ -84,14 +85,36 @@ function Compteur({ valeur, min, max, onChange, vide }: { valeur: number | undef
 // ---------- La question après un TD ----------
 
 /** L'IA résume en arrière-plan ce qui a été vu en cours (et le garde avec la note). */
-function resumerParIA(id: string, matiere: string, texte: string) {
-    const msg = `Daniel note où en est le cours de ${matiere} : « ${texte} ». Réponds en 2 phrases maximum, sans formule de politesse : 1) où en est le cours (partie et sujet, si tu peux le déduire) ; 2) ce qu'il doit relire avant la prochaine séance. N'ajoute aucune action.`
+export function resumerParIA(id: string, matiere: string, texte: string) {
+    const msg = `Daniel note où en est le cours de ${matiere} : « ${texte} ». Réponds en 2 phrases maximum, sans formule de politesse : 1) où en est le cours (partie et sujet, si tu peux le déduire) ; 2) ce qu'il doit relire avant la prochaine séance. N'ajoute aucune action, aucune ligne entre crochets.`
     demanderIA(msg, [], 'cours')
         .then((r) => {
-            const t = (r.reponse || '').replace(/\[?RETENIR\]?.*$/gim, '').trim()
+            const t = (r.reponse || '').replace(/^\s*\[?\s*(RETENIR|PROGRAMME|AVANCEMENT)\b.*$/gim, '').trim()
             if (t) resumerCours(id, t)
         })
         .catch(() => {})
+}
+
+/** Avancement dit à tout moment (assistant, carte Avancement, onglet Cours). Renvoie une phrase de bilan. */
+export type AvancementDit = { matiere: string; cle?: string; td?: number; jusqua?: number; total?: number; revoir?: number[]; importants?: number[]; cours?: string }
+export function noterAvancementDit(d: AvancementDit): string {
+    const morceaux: string[] = []
+    let cle = d.cle
+    if (d.td) {
+        cle = noterPosition(d.matiere, { td: d.td, jusqua: d.jusqua ?? 0, total: d.total, revoir: d.revoir, importants: d.importants }, cle)
+        morceaux.push(`TD ${d.td}${d.jusqua ? ` jusqu’à l’ex. ${d.jusqua}${d.total ? `/${d.total}` : ''}` : ' (pas encore d’exo fini)'}`)
+        if (d.revoir?.length) morceaux.push(`à revoir : ex. ${d.revoir.join(', ')}`)
+        if (d.importants?.length) morceaux.push(`importants ⭐ : ex. ${d.importants.join(', ')}`)
+    }
+    const c = d.cours?.trim()
+    if (c) {
+        const texte = /^jusqu/i.test(c) ? c : `jusqu’à ${c}`
+        const id = noterCours(d.matiere, texte, undefined, new Date(), cle)
+        resumerParIA(id, d.matiere, texte)
+        morceaux.push(`cours ${texte}`)
+    }
+    emettre('organisateur:actualiser', { domaine: 'agenda' })
+    return `📈 ${d.matiere} : ${morceaux.join(' · ') || 'noté'}`
 }
 
 type Mode = 'exos' | 'cours' | 'deux'
@@ -439,7 +462,6 @@ function Matiere({ cle, s, cours }: { cle: string; s: SuiviMatiere; cours: Cours
     )
 }
 
-/** Noter l'avancement d'un cours pour n'importe quelle matière (CM, TD sans exos…). */
 /** Ce que le prof a annoncé pour une évaluation : noté ici ou en le disant à l'assistant. Les révisions suivent. */
 function ProgrammeEvalMatiere({ cle, s, ds }: { cle: string; s: SuiviMatiere; ds: Date | null }) {
     const annonce = programmeAnnonce(s)
@@ -523,28 +545,62 @@ function ProgrammeEvalMatiere({ cle, s, ds }: { cle: string; s: SuiviMatiere; ds
 }
 
 function NoterCoursLibre({ cours }: { cours: Cours[] | null }) {
+    const a = useAvancement()
     const [ouvert, setOuvert] = useState(false)
     const [matiere, setMatiere] = useState('')
+    const [td, setTd] = useState<number | undefined>(undefined)
+    const [jusqua, setJusqua] = useState<number | undefined>(undefined)
+    const [total, setTotal] = useState<number | undefined>(undefined)
     const [texte, setTexte] = useState('')
-    const noms = useMemo(() => [...new Set((cours ?? []).map((c) => nomModule(c.titre)))].slice(0, 40), [cours])
+    const [bilan, setBilan] = useState<string | null>(null)
+    const noms = useMemo(
+        () => [...new Set([...Object.values(a.matieres).map((m) => m.nom), ...(cours ?? []).map((c) => nomModule(c.titre))])].slice(0, 50),
+        [cours, a]
+    )
+    // Matière déjà suivie : on part de là où elle en était.
+    const choisir = (nom: string) => {
+        setMatiere(nom)
+        const s = Object.values(a.matieres).find((m) => m.nom === nom)
+        const p = positionDe(s)
+        if (p && td === undefined) {
+            setTd(p.td)
+            setJusqua(p.jusqua)
+            setTotal(p.total)
+        }
+    }
     if (!ouvert)
         return (
-            <button type="button" className="btn-link av-noter-cours" onClick={() => setOuvert(true)}>
-                📖 Noter où en est un cours (CM, TD sans exos…)
-            </button>
+            <>
+                {bilan && <p className="av-bilan">{bilan}</p>}
+                <button type="button" className="btn-link av-noter-cours" onClick={() => {
+                        setOuvert(true)
+                        setBilan(null)
+                    }}>
+                    📍 Dire où j’en suis (TD, exos ou cours), quand je veux
+                </button>
+            </>
         )
     return (
         <div className="av-cours-ajout">
             <label className="av-cours-champ">
                 <span>Matière</span>
-                <input list="av-matieres" value={matiere} onChange={(e) => setMatiere(e.target.value)} placeholder="ex. Régulation" />
+                <input list="av-matieres" value={matiere} onChange={(e) => choisir(e.target.value)} placeholder="ex. Régulation" />
                 <datalist id="av-matieres">
                     {noms.map((n) => (
                         <option key={n} value={n} />
                     ))}
                 </datalist>
             </label>
+            <div className="av-position">
+                <span>📝 TD</span>
+                <Compteur valeur={td} min={1} max={30} vide="—" onChange={setTd} />
+                <span>jusqu’à l’ex.</span>
+                <Compteur valeur={jusqua} min={0} max={30} vide="—" onChange={setJusqua} />
+                <span>sur</span>
+                <Compteur valeur={total} min={1} max={30} vide="?" onChange={setTotal} />
+            </div>
             <ChampCours valeur={texte} onChange={setTexte} />
+            <p className="muted av-aide">Remplis ce que tu sais : le TD, le cours, ou les deux. Tu peux aussi le dire à l’assistant ✨ (« en stats j’ai fini l’exo 4 du TD 3 »).</p>
             <div className="av-boutons">
                 <button type="button" className="btn-secondary" onClick={() => setOuvert(false)}>
                     Annuler
@@ -552,13 +608,14 @@ function NoterCoursLibre({ cours }: { cours: Cours[] | null }) {
                 <button
                     type="button"
                     className="btn-primary"
-                    disabled={!texte.trim() || !matiere.trim()}
+                    disabled={!matiere.trim() || (!td && !texte.trim())}
                     onClick={() => {
-                        const id = noterCours(matiere.trim(), texte)
-                        resumerParIA(id, matiere.trim(), texte)
+                        setBilan(noterAvancementDit({ matiere: matiere.trim(), td, jusqua, total, cours: texte.trim() || undefined }))
                         setTexte('')
+                        setTd(undefined)
+                        setJusqua(undefined)
+                        setTotal(undefined)
                         setOuvert(false)
-                        emettre('organisateur:actualiser', { domaine: 'agenda' })
                     }}
                 >
                     Enregistrer
@@ -583,7 +640,7 @@ export function SuiviTD() {
         >
             {matieres.length === 0 ? (
                 <p className="muted">
-                    Après chaque TD, l’app te demandera jusqu’à quel exo tu es arrivé. Ton avancement s’affichera ici, avec les exos à finir, ceux à revoir, et le programme probable de chaque DS.
+                    Après chaque TD, l’app te demandera jusqu’à quel exo tu es arrivé. Tu peux aussi le dire quand tu veux, ici, à l’assistant ✨ ou dans l’onglet Cours. Ton avancement s’affichera ici, avec les exos à finir, ceux à revoir, et le programme probable de chaque DS.
                 </p>
             ) : (
                 <>

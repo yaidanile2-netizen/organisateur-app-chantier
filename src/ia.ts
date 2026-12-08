@@ -80,11 +80,11 @@ export function demanderIA(message: string, historique: Message[], ecran: string
     const memo = texteMemoire()
     const consigne =
         '[Mémoire] Si Daniel te donne une information durable sur lui (préférence, contrainte, santé, objectif, organisation) ou te demande de retenir quelque chose, ajoute à la toute fin de ta réponse une ligne qui commence par « [RETENIR] » suivie de l’info en une phrase courte. Sinon, n’ajoute rien.'
-    const contexte = [memo ? `Ce que tu sais de Daniel (à garder en tête) :\n${memo}` : '', consigne, CONSIGNE_PROGRAMME(), resumeChangements(), resumeNotes(), contexteEcran(ecran)].filter(Boolean).join('\n\n')
+    const contexte = [memo ? `Ce que tu sais de Daniel (à garder en tête) :\n${memo}` : '', consigne, CONSIGNE_PROGRAMME(), CONSIGNE_AVANCEMENT(), resumeChangements(), resumeNotes(), contexteEcran(ecran)].filter(Boolean).join('\n\n')
     return poster<ReponseIA>('ia', {
         message,
         ecran,
-        contexte_ecran: contexte.slice(0, 5200),
+        contexte_ecran: contexte.slice(0, 6400),
         historique: historique
             .filter((m) => !m.erreur)
             .slice(-12)
@@ -168,6 +168,45 @@ export function extraireProgrammes(reponse: string): { texte: string; programmes
         })
     }
     return { texte: garder.join('\n').trim(), programmes }
+}
+
+// ---------- Avancement dit à l'assistant (08/12/2026) ----------
+// « En stats on est au TD 3, j'ai fini l'exo 4, le 2 est à revoir » ou « en thermo le cours en est à la partie 2.3 » :
+// l'IA ajoute une ligne « [AVANCEMENT] … » que l'app note dans l'avancement (comme la question de fin de TD).
+
+const CONSIGNE_AVANCEMENT = () =>
+    `[Avancement] Si Daniel dit où il en est dans une matière (TD et exercice où il est arrivé, exos à revoir ou importants, ou jusqu’où le prof est allé dans le cours), même sans question de l’app, ajoute à la toute fin de ta réponse UNE ligne par matière au format exact « [AVANCEMENT] matière | numéro du TD ou ? | dernier exo fini (nombre) ou ? | nombre d’exos du TD ou ? | exos à revoir (ex. 2,4) ou ? | exos importants (ex. 3) ou ? | jusqu’où en est le cours (partie ou notion) ou ? ». Utilise le nom de matière de son avancement s’il existe${(() => {
+        const n = Object.values(lireAvancement().matieres).map((m) => m.nom)
+        return n.length ? ` (${n.slice(0, 15).join(', ')})` : ''
+    })()}. Ne mets pas cette ligne pour un programme d’évaluation (c’est la ligne [PROGRAMME]). Dans ta réponse, dis simplement que c’est noté.`
+
+export type AvancementIA = { matiere: string; td?: number; jusqua?: number; total?: number; revoir: number[]; importants: number[]; cours?: string }
+
+export function extraireAvancements(reponse: string): { texte: string; avancements: AvancementIA[] } {
+    const garder: string[] = []
+    const avancements: AvancementIA[] = []
+    const val = (x?: string) => {
+        const v = (x ?? '').trim().replace(/^[«"“]|[»"”]$/g, '').trim()
+        return v && v !== '?' && !/^(inconnu|aucun|aucune|non précisé|rien|-)$/i.test(v) ? v : undefined
+    }
+    const nombre = (x?: string) => {
+        const n = Number(val(x)?.match(/\d+/)?.[0])
+        return n > 0 && n <= 40 ? n : undefined
+    }
+    const liste = (x?: string) => [...(val(x) ?? '').matchAll(/\d+/g)].map((m) => Number(m[0])).filter((n) => n > 0 && n <= 40)
+    for (const ligne of reponse.split('\n')) {
+        const m = ligne.match(/^\s*\[?\s*AVANCEMENT\s*\]?\s*[:：-]?\s*(.+)$/i)
+        if (!m || !m[1].includes('|')) {
+            garder.push(ligne)
+            continue
+        }
+        const [matiere, td, jusqua, total, revoir, importants, cours] = m[1].split('|')
+        const mat = val(matiere)
+        if (!mat) continue
+        const a: AvancementIA = { matiere: mat, td: nombre(td), jusqua: nombre(jusqua), total: nombre(total), revoir: liste(revoir), importants: liste(importants), cours: val(cours) }
+        if (a.td || a.cours) avancements.push(a)
+    }
+    return { texte: garder.join('\n').trim(), avancements }
 }
 
 /** « Retiens que… », « souviens-toi que… », « n'oublie pas que… » : noté tout de suite, sans attendre l'IA. */
