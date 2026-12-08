@@ -787,5 +787,97 @@ html = remplacer(html, "</style>\n", TD_CSS + "</style>\n")
 # Un module réimporté porte sa date : les autres appareils prennent la nouvelle version (voir ORG.imports).
 html = remplacer(html, "const meta=Object.assign({},r.meta,{id,key:'mt2e:'+id+':v1',", "const meta=Object.assign({},r.meta,{maj:Date.now(),id,key:'mt2e:'+id+':v1',")
 
+# ---------- 14. Ranger les listes (08/12/2026) : par partie, par TD, ou ce qui reste à faire d'abord ----------
+# Demande de Daniel : pouvoir changer l'ordre de rangement du cours, des exercices, des TD et des formules.
+# Le choix est gardé sur l'appareil (localStorage « mt2e:tri »), pour toutes les matières.
+i = html.index('<div class="eyebrow" style="margin:18px 0 8px">Les ${SECWS} · ${coursState().vus}')
+j = html.index('<div class="sp"></div>${coursCtl()}', i)
+COURS_PARTIE = html[i:j]
+html = html[:i] + "${triBar('cours')}${coursListe()}" + html[j:]
+i = html.index("${COURSE.map(m=>{const exs=EXERCICES.filter(e=>e.m===m.id);")
+j = html.index("</div>`;}\nfunction stepHTML", i)
+html = html[:i] + "${triBar('ex')}${exListe()}" + html[j:]
+i = html.index("${XTD.map((t,i)=>{const dn=XS().td[t.id];const bl=xTdBlocks(t);")
+j = html.index('\n  <p class="small mut">Le cours de chaque TD', i)
+html = html[:i] + "${XTD.length>1?triBar('td'):''}${tdListe()}" + html[j:]
+i = html.index("${SECT.map(s=>{const fs=FORMULAS.filter(x=>x.m===s.id);")
+j = html.index("</div>`;\n  if(!FS||", i)
+html = html[:i] + "${triBar('fx')}${fxListe()}" + html[j:]
+TRI_JS = r"""
+/* ---------- Ranger les listes : par partie, par TD, ou ce qui reste à faire d'abord ---------- */
+let TRI=Object.assign({cours:'partie',ex:'partie',td:'ordre',fx:'partie'},lsGet('mt2e:tri',{}));
+const TRI_OPT={cours:[['partie','📚 Partie'],['td','✏️ TD'],['avoir','🔁 À voir']],
+  ex:[['partie','📚 Partie'],['td','✏️ TD'],['afaire','🔁 À faire']],
+  td:[['ordre','🔢 Ordre'],['partie','📚 Partie'],['afaire','🔁 À préparer']],
+  fx:[['partie','📚 Partie'],['td','✏️ TD']]};
+function triVal(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);const v=TRI[k];return o.some(x=>x[0]===v)?v:o[0][0];}
+function triBar(k){const o=TRI_OPT[k].filter(x=>x[0]!=='td'||k==='td'||XTD.length);if(o.length<2)return'';const v=triVal(k);
+  return `<div class="x-tri" role="group" aria-label="Ranger"><span>Ranger par</span>${o.map(x=>`<button class="${x[0]===v?'on':''}" data-x="tri" data-k="${k}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;}
+XA.tri=d=>{TRI[d.k]=d.v;lsSet('mt2e:tri',TRI);render();};
+function triTitre(t){return String(t.titre||'').replace(/^\s*TD\s*\d+\s*[—–:-]\s*/i,'');}
+function triTds(){return XTD.slice().sort((a,b)=>(tdNum(a)||99)-(tdNum(b)||99));}
+function triGroupe(titre,sous,corps){return `<div class="x-trig"><div class="eyebrow">${titre}</div>${sous?`<span class="small mut">${sous}</span>`:''}</div>${corps}`;}
+/* Cours */
+function coursPartie(){return `__COURS_PARTIE__`;}
+function nRow(n){const s=SBY[n.secteur]||{};const vu=!!ST.lessons[n.id];
+  return `<button class="mod ${vu?'done':''}" data-x="openN" data-n="${n.id}"><span class="num c" style="--c:${s.couleur||'var(--accent)'}">${String(n.num).padStart(2,'0')}</span><span class="mt"><h3>${esc(n.titre)}</h3><span class="small mut">${esc(s.nom||'')}${vu?' · ✓ vue':''}</span></span><span class="arr">›</span></button>`;}
+function coursListe(){const v=triVal('cours');if(v==='partie')return coursPartie();
+  if(v==='td'){const dans=new Set();const out=triTds().map(t=>{const ns=tdNotions(t);ns.forEach(n=>dans.add(n.id));const vus=ns.filter(n=>ST.lessons[n.id]).length;
+      return triGroupe(esc(t.titre),`${ns.length} notion${ns.length>1?'s':''} · ${vus}/${ns.length} vues · <button class="x-link" data-x="openTd" data-id="${esc(t.id)}">Préparer ce TD →</button>`,ns.length?`<div class="grid">${ns.map(nRow).join('')}</div>`:'<p class="small mut">Pas de notion reliée à ce TD.</p>');}).join('');
+    const sans=NOT.filter(n=>!dans.has(n.id));
+    return out+(sans.length?triGroupe('Pas dans un TD','à survoler',`<div class="grid">${sans.map(nRow).join('')}</div>`):'');}
+  const a=NOT.filter(n=>!ST.lessons[n.id]),b=NOT.filter(n=>ST.lessons[n.id]);
+  return (a.length?triGroupe('À voir · '+a.length,'dans l’ordre du cours',`<div class="grid">${a.map(nRow).join('')}</div>`):'<div class="x-okbox">Toutes les notions sont vues.</div>')
+    +(b.length?triGroupe('Déjà vues · '+b.length,'',`<div class="grid">${b.map(nRow).join('')}</div>`):'');}
+/* Exercices */
+function exCard(e){const m=COURSE.find(c=>c.id===e.m)||{color:'var(--accent)'};const ex=(e.meth&&e.meth.exemple)||{};
+  return `<button class="mod ${ST.doneEx[e.id]?'done':''}" data-ex="${e.id}"><span class="num c" style="--c:${m.color}">${String(e.num).padStart(2,'0')}</span>
+    <span class="mt"><h3>${esc(e.titre)}</h3><span class="small mut">${esc(ex.source||'')}${ex.source?' · ':''}${(ex.etapes||[]).length} étapes${ST.doneEx[e.id]?' · ✓ compris':''}</span></span><span class="arr">›</span></button>`;}
+function exTd(e){for(const t of XTD){const x=tdExos(t).find(y=>y.ex===e.id);if(x)return[tdNum(t),x.n,t];}const r=ORG.refs(e.titre)[0];return r?[r[0],r[1],null]:null;}
+function exListe(){const v=triVal('ex');
+  if(v==='partie')return COURSE.map(m=>{const exs=EXERCICES.filter(e=>e.m===m.id);return exs.length?`<div class="eyebrow" style="margin:18px 0 8px">${m.num}. ${esc(m.title)}</div><div class="grid">${exs.map(exCard).join('')}</div>`:'';}).join('');
+  if(v==='td'){const g=new Map(),ds=new Map(),autres=[];
+    EXERCICES.forEach(e=>{const r=exTd(e);if(r&&r[0]){if(!g.has(r[0]))g.set(r[0],{t:r[2],l:[]});const G=g.get(r[0]);if(!G.t&&r[2])G.t=r[2];G.l.push([r[1]||99,e]);return;}
+      const d=/^\s*((?:DS|Contr[ôo]le|Examen|Partiel)[^—–:]*)/i.exec(String(e.titre));if(d){const k=d[1].trim();if(!ds.has(k))ds.set(k,[]);ds.get(k).push(e);}else autres.push(e);});
+    const td=[...g.keys()].sort((a,b)=>a-b).map(n=>{const G=g.get(n);const t=G.t||XTD.find(x=>tdNum(x)===n);const l=G.l.sort((a,b)=>a[0]-b[0]).map(x=>x[1]);const ok=l.filter(e=>ST.doneEx[e.id]).length;
+      return triGroupe(t?esc(t.titre):'TD '+n,`${l.length} exo${l.length>1?'s':''} · ${ok}/${l.length} compris${t?` · <button class="x-link" data-x="openTd" data-id="${esc(t.id)}">Préparer ce TD →</button>`:''}`,`<div class="grid">${l.map(exCard).join('')}</div>`);}).join('');
+    return td+[...ds.keys()].map(k=>triGroupe(esc(k),'sujet de DS',`<div class="grid">${ds.get(k).map(exCard).join('')}</div>`)).join('')
+      +(autres.length?triGroupe('Autres exercices','',`<div class="grid">${autres.map(exCard).join('')}</div>`):'');}
+  const a=EXERCICES.filter(e=>!ST.doneEx[e.id]),b=EXERCICES.filter(e=>ST.doneEx[e.id]);
+  return (a.length?triGroupe('À faire · '+a.length,'pas encore marqués « compris »',`<div class="grid">${a.map(exCard).join('')}</div>`):'<div class="x-okbox">Tous les exercices sont compris.</div>')
+    +(b.length?triGroupe('Compris · '+b.length,'',`<div class="grid">${b.map(exCard).join('')}</div>`):'');}
+/* TD à préparer */
+function tdRow(t,lab){const dn=XS().td[t.id];const bl=xTdBlocks(t);
+  return `<section class="card x-sess ${dn?'dn':''}"><div class="x-snum">${dn?'✓':lab}</div><div class="x-stx"><h3>${esc(t.titre)}</h3><p class="small mut">${bl.reduce((s,b)=>s+b.m,0)} min · ${bl.length} étapes${tdTypesResume(t)?' · '+tdTypesResume(t):''}</p></div><button class="btn ${dn?'ghost':'primary'} sm" data-x="openTd" data-id="${t.id}">${dn?'Refaire':'Préparer'}</button></section>`;}
+function tdListe(){const v=triVal('td');const lab=(t,i)=>tdNum(t)||i+1;
+  if(v==='ordre')return XTD.map((t,i)=>tdRow(t,lab(t,i))).join('');
+  if(v==='afaire'){const a=XTD.filter(t=>!XS().td[t.id]),b=XTD.filter(t=>XS().td[t.id]);
+    return (a.length?triGroupe('À préparer · '+a.length,'',a.map(t=>tdRow(t,lab(t,XTD.indexOf(t)))).join('')):'<div class="x-okbox">Tous les TD sont préparés.</div>')+(b.length?triGroupe('Déjà préparés · '+b.length,'',b.map(t=>tdRow(t,lab(t,XTD.indexOf(t)))).join('')):'');}
+  const sec=t=>{const ns=tdNotions(t);if(ns.length){const c={};ns.forEach(n=>c[n.secteur]=(c[n.secteur]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a]||SBY[a].num-SBY[b].num)[0];}return SBY[t.mod]?t.mod:(t.mods||[]).find(m=>SBY[m])||'';};
+  return SECT.map(s=>{const l=XTD.filter(t=>sec(t)===s.id);return l.length?triGroupe(s.num+'. '+esc(s.nom),'',l.map(t=>tdRow(t,lab(t,XTD.indexOf(t)))).join('')):'';}).join('')
+    +(XTD.some(t=>!SBY[sec(t)])?triGroupe('Autres TD','',XTD.filter(t=>!SBY[sec(t)]).map(t=>tdRow(t,lab(t,XTD.indexOf(t)))).join('')):'');}
+/* Formules */
+function fCard(x){return `<div class="x-form"><div class="x-fhead">${md(x.n)} · <span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)">${esc(x.nt)}</span></div><div class="x-fmath">${x.f}</div>${x.d?`<div class="x-fbody small mut">${md(x.d)}</div>`:''}</div>`;}
+function fxListe(){const v=triVal('fx');
+  if(v==='partie')return SECT.map(s=>{const fs=FORMULAS.filter(x=>x.m===s.id);return fs.length?`<h3 style="margin:18px 0 8px">${esc(s.nom)}</h3><div class="grid">${fs.map(fCard).join('')}</div>`:'';}).join('');
+  const vues=new Set();const out=triTds().map(t=>{const ns=tdNotions(t);const ids=new Set(ns.map(n=>n.id)),secs=new Set(ns.map(n=>n.secteur));
+    const fs=FORMULAS.filter(x=>x.nid?ids.has(x.nid):secs.has(x.m));fs.forEach(x=>vues.add(x.id));
+    return fs.length?triGroupe(esc(t.titre),fs.length+' formule'+(fs.length>1?'s':''),`<div class="grid">${fs.map(fCard).join('')}</div>`):'';}).join('');
+  const reste=FORMULAS.filter(x=>!vues.has(x.id));
+  return out+(reste.length?triGroupe('Pas dans un TD','',`<div class="grid">${reste.map(fCard).join('')}</div>`):'');}
+"""
+TRI_JS = TRI_JS.replace('__COURS_PARTIE__', COURS_PARTIE)
+i = html.index("/* exercice déroulé étape par étape")
+html = html[:i] + TRI_JS + html[i:]
+TRI_CSS = """.x-tri{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:16px -16px 4px;padding:2px 16px 4px;overflow-x:auto;scrollbar-width:none}.x-tri::-webkit-scrollbar{display:none}
+.x-tri>span{flex:none;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-right:2px}
+.x-tri button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex:none;transition:transform .12s}
+.x-tri button:active{transform:scale(.96)}
+.x-tri button.on{background:var(--grad,var(--accent));color:#fff;border-color:transparent;box-shadow:0 6px 14px -8px var(--accent)}
+.x-trig{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:18px 0 8px}.x-trig .eyebrow{margin:0}
+.x-trig .x-link{font-size:12.5px;padding:0;background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer}
+"""
+html = remplacer(html, "</style>\n", TRI_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
