@@ -1407,11 +1407,13 @@
 }
 .et-table {
   width: 100%;
+  table-layout: fixed; /* le texte long passe à la ligne au lieu d'élargir la page (09/12/2026) */
   border-collapse: collapse;
   font-size: 13.5px;
 }
 .et-table td {
   padding: 8px 4px;
+  overflow-wrap: anywhere;
   border-top: 1px solid #eef0f2;
   vertical-align: middle;
 }
@@ -1478,11 +1480,13 @@
 /* Révisions : étapes (Réviser → Appliquer → Valider) */
 .et-etapes {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 5px;
 }
 .et-etape {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 3px;
   padding: 2px 7px 2px 5px;

@@ -8,6 +8,14 @@
   box-sizing: border-box;
 }
 
+/* Jamais de défilement horizontal sur téléphone : un élément trop large ne doit pas faire dézoomer la page (09/12/2026). */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
 }
