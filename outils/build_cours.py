@@ -1037,7 +1037,7 @@ html = remplacer(html, "</style>\n", SE_CSS + "</style>\n")
 
 # ---------- 17. Enregistrement adapté au cours (09/12/2026) ----------
 # Règles de Daniel (clé prog:enregistrement, lues par n8n pour les notifications de début, pause et fin) : types de
-# cours (TD, CM, TP, SAE), TP et SAE seulement dans les salles informatiques de l'étage 1 (F1/, D1/), matières ou
+# cours (TD, CM, TP, SAE), TP et SAE seulement à l'étage 1 (« 1/ » : A1/, D1/, F1/…), matières ou
 # salles exclues, coupure des cours longs (limite de 25 Mo). Prochains enregistrements (aperçu n8n), parties d'un même
 # cours regroupées, et « 📍 Noter » qui met l'avancement à jour d'après la séance.
 html = remplacer(html, "function seMatiere(s){const c=seCours(s);const ia=s.analyse||{};return{nom:s.matiere||(c&&c.titre)||ia.matiere_probable||'',type:(c&&c.type)||ia.type||''};}",
@@ -1058,7 +1058,7 @@ html = html[:i] + r"""function seAide(){return `<details class="card x-se-aide" 
 """ + html[j:]
 SE17_JS = r"""
 /* ---------- Enregistrement adapté au cours : règles, prochains enregistrements, parties, avancement ---------- */
-const SE_REG_DEF={actif:true,types:['TD','CM','TP','SAE'],sallesTP:['F1/','D1/'],exclusMatieres:[],exclusSalles:[],maxMin:100};
+const SE_REG_DEF={actif:true,types:['TD','CM','TP','SAE'],sallesTP:['1/'],exclusMatieres:[],exclusSalles:[],maxMin:100};
 SE.regles=null;SE.apercu=null;SE.apT=0;SE.notees=lsGet('mt2e:seances-notees',{});
 function seRegles(){return Object.assign({},SE_REG_DEF,SE.regles||{});}
 function seNom(t){return String(t||'').replace(/^MT-(A-)?[RS]\d+\.[A-Z]+\.\d+-/,'').trim();}
@@ -1075,7 +1075,7 @@ function seReglesHTML(){const R=seRegles();const T=[['TD','✏️ TD'],['CM','�
   return `<details class="card x-se-reg" ${SE.regOuvert?'open':''}><summary data-x="seRegToggle"><b>⚙️ Quand enregistrer</b><small class="mut"> · ${R.actif?R.types.join(', '):'en pause'}</small></summary>
     <label class="x-se-ligne"><input type="checkbox" id="seActif" ${R.actif?'checked':''}> Me proposer d’enregistrer mes cours</label>
     <div class="eyebrow mt12">Types de cours</div><div class="x-exos mt8">${T.map(([k,l])=>`<label class="x-se-puce"><input type="checkbox" data-se-type="${k}" ${R.types.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
-    <div class="eyebrow mt12">TP et SAE : seulement dans ces salles</div><input class="x-se-champ" id="seSalles" value="${esc(R.sallesTP.join(', '))}" placeholder="F1/, D1/"><p class="small mut">Salles informatiques de l’étage 1. Les autres TP (labos) ne sont pas proposés.</p>
+    <div class="eyebrow mt12">TP et SAE : seulement dans ces salles</div><input class="x-se-champ" id="seSalles" value="${esc(R.sallesTP.join(', '))}" placeholder="1/"><p class="small mut">« 1/ » = toutes les salles de l’étage 1 (A1/32, D1/30, F1/33…). Les TP du rez-de-chaussée (labos) ne sont pas proposés.</p>
     <div class="eyebrow mt12">Matières à ne pas enregistrer</div><div class="x-exos mt8">${seMatieresConnues().map(m=>`<label class="x-se-puce ${R.exclusMatieres.includes(m)?'off':''}"><input type="checkbox" data-se-excl="${esc(m)}" ${R.exclusMatieres.includes(m)?'checked':''}> ${esc(m)}</label>`).join('')||'<span class="small mut">Ouvre l’Agenda une fois pour charger ton emploi du temps.</span>'}</div>
     <div class="eyebrow mt12">Salles à ne pas enregistrer</div><input class="x-se-champ" id="seExSalles" value="${esc(R.exclusSalles.join(', '))}" placeholder="ex. F-H0/, A0/20">
     <div class="eyebrow mt12">Couper les cours de plus de</div><div class="x-se-ligne"><input class="x-se-champ x-se-min" id="seMax" type="number" min="40" max="200" value="${R.maxMin}"> min <small class="mut">(25 Mo ≈ 1 h 40 d’enregistrement)</small></div>
