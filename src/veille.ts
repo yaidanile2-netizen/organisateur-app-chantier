@@ -88,6 +88,8 @@ export async function verifierEdt(maintenant = new Date()): Promise<ChangementEd
     const apres = cours.map(empreinte)
     await stockVeille.synchroniser().catch(() => {})
     const e = stockVeille.lire()
+    // Garde-fou (09/12/2026) : une liste vide alors qu'on avait des cours = serveur en panne, pas « tout annulé ».
+    if (!apres.length && e.cours.length >= 3) return []
     const depuis = maintenant.toISOString()
     // Première fois : on prend juste la photo.
     const changements = e.vuLe ? comparer(e.cours, apres, depuis, e.jusqua < fin.toISOString() ? e.jusqua : fin.toISOString()) : []
