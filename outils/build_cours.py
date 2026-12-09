@@ -1035,5 +1035,79 @@ SE_CSS = """.x-se{padding:0;overflow:hidden;margin-bottom:10px}
 """
 html = remplacer(html, "</style>\n", SE_CSS + "</style>\n")
 
+# ---------- 17. Enregistrement adapté au cours (09/12/2026) ----------
+# Règles de Daniel (clé prog:enregistrement, lues par n8n pour les notifications de début, pause et fin) : types de
+# cours (TD, CM, TP, SAE), TP et SAE seulement dans les salles informatiques de l'étage 1 (F1/, D1/), matières ou
+# salles exclues, coupure des cours longs (limite de 25 Mo). Prochains enregistrements (aperçu n8n), parties d'un même
+# cours regroupées, et « 📍 Noter » qui met l'avancement à jour d'après la séance.
+html = remplacer(html, "function seMatiere(s){const c=seCours(s);const ia=s.analyse||{};return{nom:s.matiere||(c&&c.titre)||ia.matiere_probable||'',type:(c&&c.type)||ia.type||''};}",
+  "function seMatiere(s){const ia=s.analyse||{};const k=ia.cours;const c=k?null:seCours(s);return{nom:seNom(s.matiere||(k&&k.titre)||(c&&c.titre)||ia.matiere_probable||''),type:(k&&k.type)||(c&&c.type)||ia.type||''};}")
+html = remplacer(html, "ORG.imports(els);}catch(e){this.ok=false;}},",
+  "ORG.imports(els);try{SE.regles=(els.find(e=>e&&e.cle==='prog:enregistrement')||{}).data||SE.regles||null;if(route.v==='seances')render();}catch(e2){}}catch(e){this.ok=false;}},")
+html = remplacer(html, "${a.ou_on_en_est?`<div class=\"x-okbox\">📍 Arrêté à : <b>${esc(a.ou_on_en_est)}</b><br><button class=\"x-link\" data-go=\"ouj\">Noter où j’en suis →</button></div>`:''}",
+  "${a.ou_on_en_est||a.td?`<div class=\"x-okbox\">📍 Arrêté à : <b>${esc(a.ou_on_en_est||('TD '+a.td+(a.exo?' · exo '+a.exo:'')))}</b><br>${a.td||a.cours_jusqua?`<button class=\"x-link\" data-x=\"seNoter\" data-id=\"${esc(s.id)}\">${SE.notees[s.id]?'✓ Noté dans ton avancement':'Noter dans mon avancement'+(a.td?' : TD '+a.td+(a.exo?' · exo '+a.exo:''):'')+' →'}</button>`:'<button class=\"x-link\" data-go=\"ouj\">Noter où j’en suis →</button>'}</div>`:''}")
+html = remplacer(html, "  ${vue.length?vue.map(seCarte).join(''):SE.liste===null?",
+  "  ${seAVenir()}${seReglesHTML()}\n  ${vue.length?seGroupes(vue).map(g=>g.length>1?`<div class=\"x-se-groupe\"><div class=\"eyebrow\">Même cours · ${g.length} parties</div>${g.map(seCarte).join('')}</div>`:seCarte(g[0])).join(''):SE.liste===null?")
+i = html.index("function seAide(){")
+j = html.index("function vSeances(){", i)
+html = html[:i] + r"""function seAide(){return `<details class="card x-se-aide" ${(SE.liste||[]).length?'':'open'}><summary><b>🎙️ Comment ça marche</b></summary><ol class="x-ess mt8">
+  <li>Au début de chaque cours à enregistrer (d’après ton emploi du temps et tes réglages), une notification arrive : touche-la, puis « Lancer l’enregistrement » (raccourci <b>Début TD</b>).</li>
+  <li>À la pause des cours longs : « Envoyer et relancer » (raccourci <b>Coupure TD</b> = Fin de td puis Début TD), pour rester sous 25 Mo par fichier.</li>
+  <li>À la fin : « Arrêter et envoyer » (raccourci <b>Fin de td</b>). 1 à 3 minutes après, la séance arrive ici, analysée selon le type de cours (CM, TD, TP, SAE).</li></ol>
+  <p class="small mut">Demande l’accord du prof avant d’enregistrer. Transcription (Groq Whisper) et résumé gratuits.</p></details>`;}
+""" + html[j:]
+SE17_JS = r"""
+/* ---------- Enregistrement adapté au cours : règles, prochains enregistrements, parties, avancement ---------- */
+const SE_REG_DEF={actif:true,types:['TD','CM','TP','SAE'],sallesTP:['F1/','D1/'],exclusMatieres:[],exclusSalles:[],maxMin:100};
+SE.regles=null;SE.apercu=null;SE.apT=0;SE.notees=lsGet('mt2e:seances-notees',{});
+function seRegles(){return Object.assign({},SE_REG_DEF,SE.regles||{});}
+function seNom(t){return String(t||'').replace(/^MT-(A-)?[RS]\d+\.[A-Z]+\.\d+-/,'').trim();}
+async function seApercu(){SE.apT=Date.now();try{const j=await sePost({action:'apercu'});if(Array.isArray(j)){SE.apercu=j;if(route.v==='seances')render();}}catch(e){}}
+function seHm(iso){return seHeure(iso).replace(/h00$/,'h');}
+function seAVenir(){if(Date.now()-SE.apT>60000)setTimeout(seApercu,0);const R=seRegles();
+  const deb=(SE.apercu||[]).filter(e=>e.quoi==='debut').slice(0,8);const coup=(SE.apercu||[]).filter(e=>e.quoi==='coupure');
+  return `<section class="card tight x-se-avenir"><div class="eyebrow">📅 Prochains enregistrements</div>
+    ${!R.actif?'<p class="small mut mt8">Enregistrement en pause (réglages ci-dessous).</p>':SE.apercu===null?'<p class="small mut mt8">Chargement…</p>':deb.length?`<ul class="x-se-av">${deb.map(e=>{const c=coup.find(x=>x.titre===e.titre&&x.debut===e.debut);
+      return `<li><b>${esc(seNom(e.titre))}</b> <span class="chip">${esc(e.genre)}</span><small>${esc(seDate(e.debut))} · ${seHm(e.debut)}–${seHm(e.fin)}${e.lieu?' · '+esc(e.lieu):''}${c?' · ✂️ coupure vers '+seHm(c.quand):''}</small></li>`;}).join('')}</ul>`:'<p class="small mut mt8">Aucun cours à enregistrer dans les 8 prochains jours.</p>'}</section>`;}
+function seMatieresConnues(){const s=new Set();try{const c=JSON.parse(localStorage.getItem('cache.cours')||'null');((c&&c.items)||[]).forEach(x=>{if(x&&x.titre&&!/^divers$/i.test(x.titre))s.add(seNom(x.titre));});}catch(e){}
+  (SE.apercu||[]).forEach(x=>s.add(seNom(x.titre)));seRegles().exclusMatieres.forEach(m=>s.add(m));return [...s].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));}
+function seReglesHTML(){const R=seRegles();const T=[['TD','✏️ TD'],['CM','🎓 CM'],['TP','🧪 TP'],['SAE','🧩 SAE']];
+  return `<details class="card x-se-reg" ${SE.regOuvert?'open':''}><summary data-x="seRegToggle"><b>⚙️ Quand enregistrer</b><small class="mut"> · ${R.actif?R.types.join(', '):'en pause'}</small></summary>
+    <label class="x-se-ligne"><input type="checkbox" id="seActif" ${R.actif?'checked':''}> Me proposer d’enregistrer mes cours</label>
+    <div class="eyebrow mt12">Types de cours</div><div class="x-exos mt8">${T.map(([k,l])=>`<label class="x-se-puce"><input type="checkbox" data-se-type="${k}" ${R.types.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
+    <div class="eyebrow mt12">TP et SAE : seulement dans ces salles</div><input class="x-se-champ" id="seSalles" value="${esc(R.sallesTP.join(', '))}" placeholder="F1/, D1/"><p class="small mut">Salles informatiques de l’étage 1. Les autres TP (labos) ne sont pas proposés.</p>
+    <div class="eyebrow mt12">Matières à ne pas enregistrer</div><div class="x-exos mt8">${seMatieresConnues().map(m=>`<label class="x-se-puce ${R.exclusMatieres.includes(m)?'off':''}"><input type="checkbox" data-se-excl="${esc(m)}" ${R.exclusMatieres.includes(m)?'checked':''}> ${esc(m)}</label>`).join('')||'<span class="small mut">Ouvre l’Agenda une fois pour charger ton emploi du temps.</span>'}</div>
+    <div class="eyebrow mt12">Salles à ne pas enregistrer</div><input class="x-se-champ" id="seExSalles" value="${esc(R.exclusSalles.join(', '))}" placeholder="ex. F-H0/, A0/20">
+    <div class="eyebrow mt12">Couper les cours de plus de</div><div class="x-se-ligne"><input class="x-se-champ x-se-min" id="seMax" type="number" min="40" max="200" value="${R.maxMin}"> min <small class="mut">(25 Mo ≈ 1 h 40 d’enregistrement)</small></div>
+    <button class="btn primary block mt12" data-x="seRegSave">Enregistrer ces réglages</button></details>`;}
+XA.seRegToggle=()=>{SE.regOuvert=!SE.regOuvert;render();};
+XA.seRegSave=async()=>{const R=seRegles();const liste=id=>String((document.getElementById(id)||{}).value||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+  const data={actif:!!(document.getElementById('seActif')||{}).checked,types:[...document.querySelectorAll('[data-se-type]')].filter(e=>e.checked).map(e=>e.dataset.seType),
+    sallesTP:liste('seSalles'),exclusMatieres:[...document.querySelectorAll('[data-se-excl]')].filter(e=>e.checked).map(e=>e.dataset.seExcl),exclusSalles:liste('seExSalles'),
+    maxMin:Math.max(40,Math.min(200,+((document.getElementById('seMax')||{}).value)||R.maxMin)),updatedAt:Date.now()};
+  try{await DBS.post({action:'ecrire',cle:'prog:enregistrement',data});SE.regles=data;SE.regOuvert=false;SE.apercu=null;toast('Réglages enregistrés');seApercu();}catch(e){toast('Pas de réseau : réessaie');}render();};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.seExcl!=null){const l=t.closest('.x-se-puce');if(l)l.classList.toggle('off',t.checked);}});
+function seGroupes(l){const out=[],by={};l.forEach(s=>{const c=s.analyse&&s.analyse.cours;const k=c&&c.id?c.id+'|'+String(c.debut||'').slice(0,10):null;
+  if(k&&by[k]){by[k].push(s);}else{const g=[s];if(k)by[k]=g;out.push(g);}});out.forEach(g=>g.sort((a,b)=>String(a.debut||a.fin).localeCompare(String(b.debut||b.fin))));return out;}
+XA.seNoter=async d=>{const s=(SE.liste||[]).find(x=>x.id===d.id);if(!s)return;const a=s.analyse||{};
+  const su=seDeLaMatiere(s)?ORG.monSuivi():null;const nom=su?su.m.nom:((a.cours&&a.cours.nom)||seMatiere(s).nom||PK.court||SUBJ.titre);
+  const dd={matiere:nom,cle:su?su.cle:undefined,td:a.td||undefined,jusqua:a.exo||0,cours:a.cours_jusqua||undefined,revoir:[]};
+  let msg='';try{const O=window.parent!==window&&window.parent.Organisateur;if(O&&O.noterAvancement)msg=O.noterAvancement(dd);else msg=await ORG.noterEnLigne(dd);
+    SE.notees[s.id]=1;lsSet('mt2e:seances-notees',SE.notees);toast(msg||'Avancement noté');}catch(e){toast('Impossible de noter : réessaie');}render();};
+"""
+i = html.index("/* exercice déroulé étape par étape")
+html = html[:i] + SE17_JS + html[i:]
+SE17_CSS = """.x-se-av{list-style:none;margin:8px 0 0;padding:0}.x-se-av li{padding:7px 0;border-top:1px solid var(--line);font-size:14px}.x-se-av li:first-child{border-top:0}
+.x-se-av small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.x-se-av .chip{font-size:10.5px;padding:1px 7px;margin-left:4px}
+.x-se-reg summary{cursor:pointer;list-style:none}.x-se-reg summary::-webkit-details-marker{display:none}
+.x-se-ligne{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.x-se-puce{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer;background:var(--card)}
+.x-se-puce.off{text-decoration:line-through;opacity:.6}
+.x-se-champ{width:100%;box-sizing:border-box;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
+.x-se-min{width:90px;margin-top:0}
+.x-se-groupe{border-left:3px solid var(--accent);padding-left:8px;margin-bottom:10px}.x-se-groupe>.eyebrow{margin:4px 0 6px}
+"""
+html = remplacer(html, "</style>\n", SE17_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
