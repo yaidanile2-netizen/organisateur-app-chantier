@@ -74,9 +74,30 @@ async function afficherSeance(): Promise<boolean> {
         return false
     }
     const vus = (await lireCle<string[]>('seances.vues')) ?? []
-    const nouveaux = evs.filter((e) => e && e.cle && !vus.includes(e.cle))
-    if (!nouveaux.length) return false
-    await ecrireCle('seances.vues', [...vus, ...nouveaux.map((e) => e.cle)].slice(-60))
+    const tous = evs.filter((e) => e && e.cle && !vus.includes(e.cle))
+    if (!tous.length) return false
+    await ecrireCle('seances.vues', [...vus, ...tous.map((e) => e.cle)].slice(-80))
+    // Ce que l'IA a entendu pendant un cours : ajouté tout seul (✅) ou à décider (❓), ouvert dans l'historique 🔔.
+    const actions = tous.filter((e) => e.quoi === 'action')
+    if (actions.length) {
+        const questions = actions.filter((e) => e.genre === 'a_demander')
+        const titreA = questions.length ? `❓ D’après ton cours : ${questions.length} chose${questions.length > 1 ? 's' : ''} à décider` : `✅ Ajouté d’après ton cours`
+        const corpsA = (questions.length ? questions : actions).map((e) => e.titre).slice(0, 3).join(' · ')
+        await self.registration.showNotification(titreA, {
+            body: corpsA,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: 'seance-actions',
+            data: { url: '/?notifs=1', ouvrir: 'notifs' },
+        } as NotificationOptions)
+        await noterNotif({ date: new Date().toISOString(), titre: titreA, texte: corpsA })
+    }
+    const nouveaux = tous.filter((e) => e.quoi !== 'action')
+    if (!nouveaux.length) {
+        const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        pages.forEach((c) => c.postMessage({ type: 'notif' }))
+        return true
+    }
     const quoi = [...new Set(nouveaux.map((e) => e.quoi))]
     const fin = nouveaux.find((e) => e.quoi === 'fin')
     const deb = nouveaux.find((e) => e.quoi === 'debut')
@@ -143,7 +164,7 @@ async function afficherRappel() {
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
     event.notification.close()
-    const data = (event.notification.data || {}) as { url?: string; action?: unknown }
+    const data = (event.notification.data || {}) as { url?: string; action?: unknown; ouvrir?: string }
     event.waitUntil(
           (async () => {
                   const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
@@ -151,6 +172,7 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
                             if ('focus' in client) {
                                         // Enregistrement d'un cours : l'app ouverte affiche la fenêtre sans recharger.
                                         if (data.action) client.postMessage({ type: 'enreg', action: data.action })
+                                        if (data.ouvrir === 'notifs') client.postMessage({ type: 'ouvrir-notifs' })
                                         await (client as WindowClient).focus()
                                         return
                             }

@@ -1,0 +1,74 @@
+/* « D'après tes cours » (historique des notifications) */
+.as-zone {
+  margin: 4px 0 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--ds-grad-doux, rgba(99, 102, 241, 0.08));
+  border: 1px solid color-mix(in srgb, var(--ds-violet, #6366f1) 18%, transparent);
+}
+.as-zone h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.as-aide {
+  font-size: 12.5px;
+  margin: 0 0 8px;
+}
+.as-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.as-question {
+  background: var(--ds-carte, #fff);
+  border: 1px solid var(--ds-bord, #eceefa);
+  border-radius: 14px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.as-texte {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.as-texte small {
+  font-weight: 400;
+  color: var(--ds-texte2, #64748b);
+}
+.as-titre,
+.as-quand {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.as-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.as-boutons .btn-primary,
+.as-boutons .btn-secondary {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.as-erreur {
+  color: #dc2626;
+}
+.as-faites li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ds-bord, #eceefa);
+  font-size: 13.5px;
+}
+.as-faites li:first-child {
+  border-top: 0;
+}
+.as-faites small {
+  font-size: 12px;
+}

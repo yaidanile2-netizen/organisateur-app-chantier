@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getTachesEntre } from './api'
+import ActionsSeances, { useActionsSeances } from './ActionsSeances'
 import { lireNotifs, viderNotifs, type Notif } from './notifs'
 import { jourIso } from './stockage'
 
@@ -25,6 +26,32 @@ export default function HistoriqueNotifs({ etatNotifs }: { etatNotifs: string })
             return ''
         }
     })
+
+    const { enAttente } = useActionsSeances()
+
+    // La notification « ❓ / ✅ d'après ton cours » ouvre directement cette fenêtre (message du service worker ou ?notifs=1).
+    useEffect(() => {
+        try {
+            const p = new URLSearchParams(window.location.search)
+            if (p.get('notifs')) {
+                p.delete('notifs')
+                const reste = p.toString()
+                window.history.replaceState(null, '', window.location.pathname + (reste ? `?${reste}` : '') + window.location.hash)
+                setDecalage(0)
+                setOuvert(true)
+            }
+        } catch {
+            // adresse illisible
+        }
+        const surOuvrir = (e: MessageEvent) => {
+            if ((e.data as { type?: string } | null)?.type === 'ouvrir-notifs') {
+                setDecalage(0)
+                setOuvert(true)
+            }
+        }
+        navigator.serviceWorker?.addEventListener('message', surOuvrir)
+        return () => navigator.serviceWorker?.removeEventListener('message', surOuvrir)
+    }, [])
 
     const relireLocales = useCallback(() => {
         lireNotifs().then(setLocales)
@@ -78,7 +105,7 @@ export default function HistoriqueNotifs({ etatNotifs }: { etatNotifs: string })
         }
     }, [ouvert, cleJour, locales])
 
-    const nonVues = locales.filter((n) => jourIso(new Date(n.date)) === jourIso(new Date()) && n.date > vuesJusqua).length
+    const nonVues = locales.filter((n) => jourIso(new Date(n.date)) === jourIso(new Date()) && n.date > vuesJusqua).length + enAttente
 
     function ouvrir() {
         setDecalage(0)
@@ -114,6 +141,7 @@ export default function HistoriqueNotifs({ etatNotifs }: { etatNotifs: string })
                                 ×
                             </button>
                         </div>
+                        <ActionsSeances />
                         <div className="notif-jour">
                             <button className="btn-icon" onClick={() => setDecalage((d) => Math.max(-30, d - 1))} aria-label="Jour précédent" disabled={decalage <= -30}>
                                 ‹
