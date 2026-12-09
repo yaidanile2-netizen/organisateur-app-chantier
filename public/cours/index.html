@@ -746,6 +746,15 @@ html.sombre .x-imp.e{color:#fbbf24}
 .x-se-bloc.imp{background:color-mix(in srgb,#f59e0b 12%,transparent);border-radius:12px;padding:8px 10px}
 .x-se-texte{margin-top:10px;max-height:50vh;overflow:auto;font-size:13.5px;line-height:1.55;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--muted) 9%,transparent)}
 .x-se-aide summary{cursor:pointer;list-style:none}.x-se-aide summary::-webkit-details-marker{display:none}
+.x-se-av{list-style:none;margin:8px 0 0;padding:0}.x-se-av li{padding:7px 0;border-top:1px solid var(--line);font-size:14px}.x-se-av li:first-child{border-top:0}
+.x-se-av small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.x-se-av .chip{font-size:10.5px;padding:1px 7px;margin-left:4px}
+.x-se-reg summary{cursor:pointer;list-style:none}.x-se-reg summary::-webkit-details-marker{display:none}
+.x-se-ligne{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.x-se-puce{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer;background:var(--card)}
+.x-se-puce.off{text-decoration:line-through;opacity:.6}
+.x-se-champ{width:100%;box-sizing:border-box;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
+.x-se-min{width:90px;margin-top:0}
+.x-se-groupe{border-left:3px solid var(--accent);padding-left:8px;margin-bottom:10px}.x-se-groupe>.eyebrow{margin:4px 0 6px}
 </style>
 <script>/* dans l'Organisateur (cadre) : mise en page compacte */try{if(window.parent!==window)document.documentElement.classList.add('integre');}catch(e){document.documentElement.classList.add('integre');}</script>
 <script>/* mode sombre : appliqué avant l'affichage (même choix que l'app) */
@@ -2072,7 +2081,7 @@ const DBS={ok:false,cle:'prog:v3-'+SUBJ.id,t:null,busy:false,pending:null,
     if(r&&(r.updatedAt||0)>(ST.updatedAt||0)){ST=mergeST(r);lsSet(KEY,ST);idxUpdate();render();}
     else if(!r&&!ST.updatedAt&&SUBJ.id==='regulation'){const o=get('prog:regulation');if(o&&migrateOld(o)){saveState();render();}}
     else if(ST.updatedAt&&(!r||ST.updatedAt>(r.updatedAt||0)))this.write(ST);
-    ORG.imports(els);}catch(e){this.ok=false;}},
+    ORG.imports(els);try{SE.regles=(els.find(e=>e&&e.cle==='prog:enregistrement')||{}).data||SE.regles||null;if(route.v==='seances')render();}catch(e2){}}catch(e){this.ok=false;}},
   write(st){if(!this.ok)return;this.pending=JSON.parse(JSON.stringify(st));clearTimeout(this.t);this.t=setTimeout(()=>{this.t=null;this.flush();},1200);},
   async flush(){if(this.busy||!this.pending)return;const data=this.pending;this.pending=null;this.busy=true;
     try{await this.post({action:'ecrire',cle:this.cle,data});}catch(e){if(!this.pending)this.pending=data;clearTimeout(this.t);this.t=setTimeout(()=>{this.t=null;this.flush();},15000);}
@@ -2868,7 +2877,7 @@ async function seCharger(){if(SE.charge)return;SE.charge=true;
 function seCours(s){try{const c=JSON.parse(localStorage.getItem('cache.cours')||'null');const items=(c&&c.items)||[];
     const d=new Date(s.debut||s.fin).getTime(),f=new Date(s.fin).getTime();let best=null,bo=0;
     items.forEach(x=>{const a=new Date(x.date_debut).getTime(),b=new Date(x.date_fin).getTime();const o=Math.min(b,f)-Math.max(a,d);if(o>bo){bo=o;best=x;}});return best;}catch(e){return null;}}
-function seMatiere(s){const c=seCours(s);const ia=s.analyse||{};return{nom:s.matiere||(c&&c.titre)||ia.matiere_probable||'',type:(c&&c.type)||ia.type||''};}
+function seMatiere(s){const ia=s.analyse||{};const k=ia.cours;const c=k?null:seCours(s);return{nom:seNom(s.matiere||(k&&k.titre)||(c&&c.titre)||ia.matiere_probable||''),type:(k&&k.type)||(c&&c.type)||ia.type||''};}
 function seDeLaMatiere(s){const m=seMatiere(s);const sj=ORG.sujet({matiere:m.nom,titre:(s.analyse&&s.analyse.matiere_probable)||''});return !!(sj&&sj.id===SUBJ.id);}
 function seHeure(iso){const d=new Date(iso);return d.getHours()+'h'+String(d.getMinutes()).padStart(2,'0');}
 function seDate(iso){return new Date(iso).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});}
@@ -2880,23 +2889,24 @@ function seCarte(s){const m=seMatiere(s);const a=s.analyse||{};const st=SE_ST[s.
     <span class="chip ${s.statut==='pret'?'ok':s.statut==='erreur'?'warn':''}">${st[0]} ${st[1]}</span></button>
     ${ouvert?`<div class="x-se-corps">${s.statut==='erreur'?`<p class="small mut">${esc(s.erreur||'Un problème est survenu.')}</p>`:''}${['transcription','analyse'].includes(s.statut)?'<p class="small mut">Le texte et le résumé arrivent dans 1 à 3 minutes (un peu plus pour un long cours).</p>':''}
       ${a.resume?`<p>${esc(a.resume)}</p>`:''}
-      ${a.ou_on_en_est?`<div class="x-okbox">📍 Arrêté à : <b>${esc(a.ou_on_en_est)}</b><br><button class="x-link" data-go="ouj">Noter où j’en suis →</button></div>`:''}
+      ${a.ou_on_en_est||a.td?`<div class="x-okbox">📍 Arrêté à : <b>${esc(a.ou_on_en_est||('TD '+a.td+(a.exo?' · exo '+a.exo:'')))}</b><br>${a.td||a.cours_jusqua?`<button class="x-link" data-x="seNoter" data-id="${esc(s.id)}">${SE.notees[s.id]?'✓ Noté dans ton avancement':'Noter dans mon avancement'+(a.td?' : TD '+a.td+(a.exo?' · exo '+a.exo:''):'')+' →'}</button>`:'<button class="x-link" data-go="ouj">Noter où j’en suis →</button>'}</div>`:''}
       ${seListe('À retenir pour le DS','⭐',a.a_retenir,'imp')}${seListe('Dit en plus du cours','💬',a.dit_en_plus,'plus')}${seListe('Annonces','📢',a.annonces,'ann')}${seListe('Exos','✏️',a.exos)}${seListe('Questions en classe','❓',a.questions)}
       ${(a.sujets||[]).length?`<div class="x-exos mt8">${a.sujets.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:''}
       <div class="btnrow mt12">${s.longueur?`<button class="btn ghost sm" style="flex:1" data-x="seTexte" data-id="${esc(s.id)}">${SE.texte[s.id]?'Masquer le texte':'📄 Texte complet'}</button>`:''}<button class="btn ghost sm" style="flex:1" data-x="seSuppr" data-id="${esc(s.id)}">${SE.suppr===s.id?'Confirmer la suppression':'🗑️ Supprimer'}</button></div>
       ${SE.texte[s.id]?`<div class="x-se-texte">${esc(SE.texte[s.id]).replace(/\n/g,'<br>')}</div>`:''}</div>`:''}</section>`;}
-function seAide(){return `<details class="card x-se-aide" ${(SE.liste||[]).length?'':'open'}><summary><b>🎙️ Comment enregistrer une séance</b></summary><ol class="x-ess mt8">
-  <li>Au début du cours, lance le raccourci <b>« Début TD »</b> : Recorder Plus enregistre, même iPhone verrouillé.</li>
-  <li>À la fin, le raccourci <b>« Fin de td »</b> arrête l’enregistrement et envoie le fichier.</li>
-  <li>1 à 3 minutes après, la séance apparaît ici : résumé, ce que le prof a dit en plus du cours, annonces, exos.</li></ol>
-  <p class="small mut">Demande l’accord du prof avant d’enregistrer. La transcription (Groq Whisper) et le résumé restent gratuits.</p></details>`;}
+function seAide(){return `<details class="card x-se-aide" ${(SE.liste||[]).length?'':'open'}><summary><b>🎙️ Comment ça marche</b></summary><ol class="x-ess mt8">
+  <li>Au début de chaque cours à enregistrer (d’après ton emploi du temps et tes réglages), une notification arrive : touche-la, puis « Lancer l’enregistrement » (raccourci <b>Début TD</b>).</li>
+  <li>À la pause des cours longs : « Envoyer et relancer » (raccourci <b>Coupure TD</b> = Fin de td puis Début TD), pour rester sous 25 Mo par fichier.</li>
+  <li>À la fin : « Arrêter et envoyer » (raccourci <b>Fin de td</b>). 1 à 3 minutes après, la séance arrive ici, analysée selon le type de cours (CM, TD, TP, SAE).</li></ol>
+  <p class="small mut">Demande l’accord du prof avant d’enregistrer. Transcription (Groq Whisper) et résumé gratuits.</p></details>`;}
 function vSeances(){if(!SE.charge&&Date.now()-SE.t>15000)setTimeout(seCharger,0);
   const l=SE.liste||[];const mien=l.filter(seDeLaMatiere);const vue=SE.tout?l:mien;
   return `<div class="fade"><div class="eyebrow">Réviser</div><h2 class="disp">Séances enregistrées</h2>
   <p class="lead">Tes cours et TD enregistrés en classe, transcrits et résumés, avec ce que le prof a dit à l’oral et qui n’est pas dans le cours.</p>
   <div class="x-tri"><span>Voir</span><button class="${!SE.tout?'on':''}" data-x="seTout" data-v="0">📚 ${esc(SUBJ.court||SUBJ.titre)} · ${mien.length}</button><button class="${SE.tout?'on':''}" data-x="seTout" data-v="1">🗂️ Toutes · ${l.length}</button><button data-x="seMaj" aria-label="Actualiser">↻</button></div>
   ${SE.err?`<p class="small mut">${esc(SE.err)}</p>`:''}${SE.liste===null?'<p class="small mut">Chargement…</p>':''}
-  ${vue.length?vue.map(seCarte).join(''):SE.liste===null?'':`<section class="card"><p class="small mut">${l.length?'Aucune séance de cette matière pour l’instant. Touche « Toutes » pour voir les autres.':'Aucune séance enregistrée pour l’instant.'}</p></section>`}
+  ${seAVenir()}${seReglesHTML()}
+  ${vue.length?seGroupes(vue).map(g=>g.length>1?`<div class="x-se-groupe"><div class="eyebrow">Même cours · ${g.length} parties</div>${g.map(seCarte).join('')}</div>`:seCarte(g[0])).join(''):SE.liste===null?'':`<section class="card"><p class="small mut">${l.length?'Aucune séance de cette matière pour l’instant. Touche « Toutes » pour voir les autres.':'Aucune séance enregistrée pour l’instant.'}</p></section>`}
   ${seAide()}</div>`;}
 XA.seOuvrir=d=>{SE.ouvert=SE.ouvert===d.id?null:d.id;SE.suppr=null;render();};
 XA.seTout=d=>{SE.tout=d.v==='1';render();};
@@ -2906,6 +2916,44 @@ XA.seTexte=async d=>{if(SE.texte[d.id]){delete SE.texte[d.id];render();return;}
 XA.seSuppr=async d=>{if(SE.suppr!==d.id){SE.suppr=d.id;render();return;}
   try{await sePost({action:'supprimer',id:d.id});SE.liste=(SE.liste||[]).filter(s=>s.id!==d.id);lsSet('mt2e:seances',SE.liste);toast('Séance supprimée');}catch(e){toast('Pas de réseau');}
   SE.suppr=null;SE.ouvert=null;render();};
+
+/* ---------- Enregistrement adapté au cours : règles, prochains enregistrements, parties, avancement ---------- */
+const SE_REG_DEF={actif:true,types:['TD','CM','TP','SAE'],sallesTP:['F1/','D1/'],exclusMatieres:[],exclusSalles:[],maxMin:100};
+SE.regles=null;SE.apercu=null;SE.apT=0;SE.notees=lsGet('mt2e:seances-notees',{});
+function seRegles(){return Object.assign({},SE_REG_DEF,SE.regles||{});}
+function seNom(t){return String(t||'').replace(/^MT-(A-)?[RS]\d+\.[A-Z]+\.\d+-/,'').trim();}
+async function seApercu(){SE.apT=Date.now();try{const j=await sePost({action:'apercu'});if(Array.isArray(j)){SE.apercu=j;if(route.v==='seances')render();}}catch(e){}}
+function seHm(iso){return seHeure(iso).replace(/h00$/,'h');}
+function seAVenir(){if(Date.now()-SE.apT>60000)setTimeout(seApercu,0);const R=seRegles();
+  const deb=(SE.apercu||[]).filter(e=>e.quoi==='debut').slice(0,8);const coup=(SE.apercu||[]).filter(e=>e.quoi==='coupure');
+  return `<section class="card tight x-se-avenir"><div class="eyebrow">📅 Prochains enregistrements</div>
+    ${!R.actif?'<p class="small mut mt8">Enregistrement en pause (réglages ci-dessous).</p>':SE.apercu===null?'<p class="small mut mt8">Chargement…</p>':deb.length?`<ul class="x-se-av">${deb.map(e=>{const c=coup.find(x=>x.titre===e.titre&&x.debut===e.debut);
+      return `<li><b>${esc(seNom(e.titre))}</b> <span class="chip">${esc(e.genre)}</span><small>${esc(seDate(e.debut))} · ${seHm(e.debut)}–${seHm(e.fin)}${e.lieu?' · '+esc(e.lieu):''}${c?' · ✂️ coupure vers '+seHm(c.quand):''}</small></li>`;}).join('')}</ul>`:'<p class="small mut mt8">Aucun cours à enregistrer dans les 8 prochains jours.</p>'}</section>`;}
+function seMatieresConnues(){const s=new Set();try{const c=JSON.parse(localStorage.getItem('cache.cours')||'null');((c&&c.items)||[]).forEach(x=>{if(x&&x.titre&&!/^divers$/i.test(x.titre))s.add(seNom(x.titre));});}catch(e){}
+  (SE.apercu||[]).forEach(x=>s.add(seNom(x.titre)));seRegles().exclusMatieres.forEach(m=>s.add(m));return [...s].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr'));}
+function seReglesHTML(){const R=seRegles();const T=[['TD','✏️ TD'],['CM','🎓 CM'],['TP','🧪 TP'],['SAE','🧩 SAE']];
+  return `<details class="card x-se-reg" ${SE.regOuvert?'open':''}><summary data-x="seRegToggle"><b>⚙️ Quand enregistrer</b><small class="mut"> · ${R.actif?R.types.join(', '):'en pause'}</small></summary>
+    <label class="x-se-ligne"><input type="checkbox" id="seActif" ${R.actif?'checked':''}> Me proposer d’enregistrer mes cours</label>
+    <div class="eyebrow mt12">Types de cours</div><div class="x-exos mt8">${T.map(([k,l])=>`<label class="x-se-puce"><input type="checkbox" data-se-type="${k}" ${R.types.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
+    <div class="eyebrow mt12">TP et SAE : seulement dans ces salles</div><input class="x-se-champ" id="seSalles" value="${esc(R.sallesTP.join(', '))}" placeholder="F1/, D1/"><p class="small mut">Salles informatiques de l’étage 1. Les autres TP (labos) ne sont pas proposés.</p>
+    <div class="eyebrow mt12">Matières à ne pas enregistrer</div><div class="x-exos mt8">${seMatieresConnues().map(m=>`<label class="x-se-puce ${R.exclusMatieres.includes(m)?'off':''}"><input type="checkbox" data-se-excl="${esc(m)}" ${R.exclusMatieres.includes(m)?'checked':''}> ${esc(m)}</label>`).join('')||'<span class="small mut">Ouvre l’Agenda une fois pour charger ton emploi du temps.</span>'}</div>
+    <div class="eyebrow mt12">Salles à ne pas enregistrer</div><input class="x-se-champ" id="seExSalles" value="${esc(R.exclusSalles.join(', '))}" placeholder="ex. F-H0/, A0/20">
+    <div class="eyebrow mt12">Couper les cours de plus de</div><div class="x-se-ligne"><input class="x-se-champ x-se-min" id="seMax" type="number" min="40" max="200" value="${R.maxMin}"> min <small class="mut">(25 Mo ≈ 1 h 40 d’enregistrement)</small></div>
+    <button class="btn primary block mt12" data-x="seRegSave">Enregistrer ces réglages</button></details>`;}
+XA.seRegToggle=()=>{SE.regOuvert=!SE.regOuvert;render();};
+XA.seRegSave=async()=>{const R=seRegles();const liste=id=>String((document.getElementById(id)||{}).value||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+  const data={actif:!!(document.getElementById('seActif')||{}).checked,types:[...document.querySelectorAll('[data-se-type]')].filter(e=>e.checked).map(e=>e.dataset.seType),
+    sallesTP:liste('seSalles'),exclusMatieres:[...document.querySelectorAll('[data-se-excl]')].filter(e=>e.checked).map(e=>e.dataset.seExcl),exclusSalles:liste('seExSalles'),
+    maxMin:Math.max(40,Math.min(200,+((document.getElementById('seMax')||{}).value)||R.maxMin)),updatedAt:Date.now()};
+  try{await DBS.post({action:'ecrire',cle:'prog:enregistrement',data});SE.regles=data;SE.regOuvert=false;SE.apercu=null;toast('Réglages enregistrés');seApercu();}catch(e){toast('Pas de réseau : réessaie');}render();};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.seExcl!=null){const l=t.closest('.x-se-puce');if(l)l.classList.toggle('off',t.checked);}});
+function seGroupes(l){const out=[],by={};l.forEach(s=>{const c=s.analyse&&s.analyse.cours;const k=c&&c.id?c.id+'|'+String(c.debut||'').slice(0,10):null;
+  if(k&&by[k]){by[k].push(s);}else{const g=[s];if(k)by[k]=g;out.push(g);}});out.forEach(g=>g.sort((a,b)=>String(a.debut||a.fin).localeCompare(String(b.debut||b.fin))));return out;}
+XA.seNoter=async d=>{const s=(SE.liste||[]).find(x=>x.id===d.id);if(!s)return;const a=s.analyse||{};
+  const su=seDeLaMatiere(s)?ORG.monSuivi():null;const nom=su?su.m.nom:((a.cours&&a.cours.nom)||seMatiere(s).nom||PK.court||SUBJ.titre);
+  const dd={matiere:nom,cle:su?su.cle:undefined,td:a.td||undefined,jusqua:a.exo||0,cours:a.cours_jusqua||undefined,revoir:[]};
+  let msg='';try{const O=window.parent!==window&&window.parent.Organisateur;if(O&&O.noterAvancement)msg=O.noterAvancement(dd);else msg=await ORG.noterEnLigne(dd);
+    SE.notees[s.id]=1;lsSet('mt2e:seances-notees',SE.notees);toast(msg||'Avancement noté');}catch(e){toast('Impossible de noter : réessaie');}render();};
 /* exercice déroulé étape par étape, à faire sur brouillon puis comparer */
 function xExSteps(m,src){const ex=m.exemple;const i=X.pi||0;const n=ex.etapes.length;
   const head=`<section class="card" data-scope><h3>${esc(m.titre)}</h3><p class="small mut">${esc(ex.source||'')}</p><details ${i===0?'open':''}><summary class="small">Énoncé</summary><div style="margin-top:6px">${md(ex.enonce)}</div></details>
