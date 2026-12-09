@@ -1,0 +1,47 @@
+/* Fenêtre « Enregistrement du cours » (notification de début, pause ou fin d'un cours) */
+.en-overlay {
+  z-index: 120;
+  align-items: flex-end;
+}
+.en-modal {
+  text-align: center;
+  padding-top: 18px;
+}
+.en-icone {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 10px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  background: var(--ds-grad, linear-gradient(135deg, #6366f1, #a855f7));
+  box-shadow: var(--ds-ombre-bouton, 0 6px 16px -6px rgba(99, 102, 241, 0.6));
+}
+.en-modal h2 {
+  margin: 0 0 6px;
+}
+.en-cours {
+  margin: 0 0 16px;
+  font-size: 15px;
+}
+.en-cours b {
+  display: block;
+}
+.en-cours small {
+  color: var(--ds-texte2, #64748b);
+}
+.en-principal,
+.en-second {
+  width: 100%;
+  padding: 14px;
+  font-size: 16px;
+  margin-top: 8px;
+}
+.en-aide {
+  font-size: 13px;
+  margin: 12px 0 4px;
+}
+.en-plus-tard {
+  margin-top: 4px;
+}

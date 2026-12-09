@@ -52,7 +52,66 @@ async function reposOuRappel() {
         pages.forEach((c) => c.postMessage({ type: 'notif' }))
         return
     }
+    if (await afficherSeance()) return
     await afficherRappel()
+}
+
+// Enregistrement des cours (09/12/2026) : n8n envoie aussi un push au début, à la pause et à la fin des cours à
+// enregistrer. On demande lesquels viennent d'être annoncés (8 dernières minutes) et on n'affiche que ceux pas encore vus.
+const SEANCES_URL = 'https://n8n-production-bdf5.up.railway.app/webhook/seances'
+type EvSeance = { cle: string; quoi: string; titre: string; genre?: string; lieu?: string; quand?: string }
+const nomCours = (t: string) => String(t || '').replace(/^MT-(A-)?[RS]\d+\.[A-Z]+\.\d+-/, '').trim()
+
+async function afficherSeance(): Promise<boolean> {
+    let evs: EvSeance[] = []
+    try {
+        const res = await fetch(SEANCES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'rappel' }) })
+        if (res.ok) {
+            const j = await res.json()
+            if (Array.isArray(j)) evs = j as EvSeance[]
+        }
+    } catch {
+        return false
+    }
+    const vus = (await lireCle<string[]>('seances.vues')) ?? []
+    const nouveaux = evs.filter((e) => e && e.cle && !vus.includes(e.cle))
+    if (!nouveaux.length) return false
+    await ecrireCle('seances.vues', [...vus, ...nouveaux.map((e) => e.cle)].slice(-60))
+    const quoi = [...new Set(nouveaux.map((e) => e.quoi))]
+    const fin = nouveaux.find((e) => e.quoi === 'fin')
+    const deb = nouveaux.find((e) => e.quoi === 'debut')
+    const pause = nouveaux.find((e) => e.quoi === 'coupure')
+    const ev = deb || pause || fin || nouveaux[0]
+    const nom = nomCours(ev.titre)
+    let title: string
+    let body: string
+    if (fin && deb) {
+        title = `✂️ Fin de ${nomCours(fin.titre)}, début de ${nom}`
+        body = 'Touche pour envoyer l’enregistrement et en relancer un.'
+    } else if (deb) {
+        title = `🎙️ ${nom} commence`
+        body = `${[deb.genre, deb.lieu].filter(Boolean).join(' · ')} : touche pour lancer l’enregistrement.`
+    } else if (pause) {
+        title = `⏸️ Pause : ${nom}`
+        body = 'Touche pour couper l’enregistrement en deux (limite de taille).'
+    } else {
+        title = `⏹️ Fin de ${nom}`
+        body = 'Touche pour arrêter et envoyer l’enregistrement.'
+    }
+    const action = { quoi: quoi.join(','), titre: nom, genre: ev.genre, lieu: ev.lieu }
+    const p = new URLSearchParams({ enreg: action.quoi, t: nom, g: ev.genre || '', s: ev.lieu || '' })
+    await self.registration.showNotification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: 'seance',
+        requireInteraction: true,
+        data: { url: `/?${p.toString()}`, action },
+    } as NotificationOptions)
+    await noterNotif({ date: new Date().toISOString(), titre: title, texte: body })
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    pages.forEach((c) => c.postMessage({ type: 'notif' }))
+    return true
 }
 
 async function afficherRappel() {
@@ -84,17 +143,20 @@ async function afficherRappel() {
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
     event.notification.close()
+    const data = (event.notification.data || {}) as { url?: string; action?: unknown }
     event.waitUntil(
           (async () => {
                   const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
                   for (const client of clientList) {
                             if ('focus' in client) {
+                                        // Enregistrement d'un cours : l'app ouverte affiche la fenêtre sans recharger.
+                                        if (data.action) client.postMessage({ type: 'enreg', action: data.action })
                                         await (client as WindowClient).focus()
                                         return
                             }
                   }
                   if (self.clients.openWindow) {
-                            await self.clients.openWindow('/')
+                            await self.clients.openWindow(data.url || '/')
                   }
           })(),
         )

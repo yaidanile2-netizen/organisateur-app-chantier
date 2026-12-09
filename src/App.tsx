@@ -18,6 +18,7 @@ import MuscuView from './MuscuView'
 import { QuestionsTD, SuiviTD } from './AvancementTD'
 import CoursView from './CoursView'
 import AssistantIA from './AssistantIA'
+import EnregistrementAction from './Enregistrement'
 import { ecouter } from './evenements'
 
 type Onglet = 'agenda' | 'muscu' | 'nutrition' | 'cours'
@@ -194,6 +195,8 @@ function App() {
             <CoursView actif={onglet === 'cours'} />
 
             <AssistantIA ecran={onglet} />
+
+            <EnregistrementAction />
 
             <nav className="tabbar" aria-label="Sections" ref={tabbar}>
                 {ONGLETS.map((o) => (
