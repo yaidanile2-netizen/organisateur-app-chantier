@@ -1,6 +1,7 @@
 // Fiche détaillée d'un événement de la vue Jour (cours, tâche ou séance de sport).
 import type { Cours, Priorite, Statut, Tache } from './api'
-import { codeModule, detailsCours, nomModule, typeDe } from './coursType'
+import { codeModule, detailsCours, natureDe, nomModule, typeDe } from './coursType'
+import SaeReste from './SaeReste'
 import { lireBloc } from './etudes'
 import { emettre } from './evenements'
 import { itemRevision } from './revision'
@@ -121,6 +122,7 @@ export default function EventDetail({ item, jour, maintenant, onFermer, onModifi
     const bloc = tache ? lireBloc(tache) : null
     const typeCours = item.type === 'cours' ? typeDe(item.data) : null
     const infosCours = item.type === 'cours' ? detailsCours(item.data) : null
+    const nature = item.type === 'cours' ? natureDe(item.data) : null
     const couleur = typeCours ? typeCours.couleur : seance ? seance.couleur : bloc ? '#6366f1' : tache?.categorie_couleur || '#4f46e5'
     const emoji = typeCours ? (typeCours.cle === 'ds' ? '📝' : '📚') : seance ? seance.emoji : bloc ? '📖' : '📌'
     const sousTitre = typeCours
@@ -187,6 +189,17 @@ export default function EventDetail({ item, jour, maintenant, onFermer, onModifi
                                 </td>
                             </tr>
                         )}
+                        {nature && (
+                            <tr>
+                                <th>🧩 Nature</th>
+                                <td>
+                                    <span className="nature-badge" style={{ '--t': nature.couleur } as React.CSSProperties}>
+                                        {nature.court}
+                                    </span>{' '}
+                                    {nature.libelle}
+                                </td>
+                            </tr>
+                        )}
                         {item.type === 'cours' && codeModule(item.data.titre) && (
                             <tr>
                                 <th>📘 Module</th>
@@ -239,6 +252,8 @@ export default function EventDetail({ item, jour, maintenant, onFermer, onModifi
                         )}
                     </tbody>
                 </table>
+
+                {nature?.cle === 'sae' && item.type === 'cours' && <SaeReste titreCours={item.data.titre} compact />}
 
                 {bloc && (
                     <>

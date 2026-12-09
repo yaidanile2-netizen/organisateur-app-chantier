@@ -20,7 +20,7 @@ import {
 } from './api'
 import EventDetail, { type Item } from './EventDetail'
 import { duree } from './temps'
-import { LEGENDE, nomModule, typeDe } from './coursType'
+import { LEGENDE, natureDe, nomModule, typeDe } from './coursType'
 import { MARQUEUR_ETUDE } from './etudes'
 import { seanceParCode } from './programme'
 import { MARQUEUR, codeDeTache, debutDeSemaine } from './sport'
@@ -44,7 +44,8 @@ function memeJour(a: Date, b: Date): boolean {
 function visuel(it: Item): { couleur: string; emoji: string } {
     if (it.type === 'cours') {
         const t = typeDe(it.data)
-        return { couleur: t.couleur, emoji: t.court }
+        // Une SAE en « travail en autonomie » s'affiche SAE dans la semaine (plus parlant que AUTO).
+        return { couleur: t.couleur, emoji: t.cle === 'autonomie' && natureDe(it.data)?.cle === 'sae' ? 'SAE' : t.court }
     }
     const code = it.data.description?.includes(MARQUEUR) ? codeDeTache(it.data) : null
     if (code) {
@@ -383,6 +384,10 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                         {t.libelle}
                     </span>
                 ))}
+                <span className="legende-nature">
+                    <span className="nature-badge" style={{ '--t': '#f59e0b' } as React.CSSProperties}>SAE</span>projet ·{' '}
+                    <span className="nature-badge" style={{ '--t': '#64748b' } as React.CSSProperties}>RESS</span>matière
+                </span>
             </div>
 
             {changementsDu(date).map((c) => (
@@ -451,6 +456,11 @@ export default function DayView({ rafraichir = 0, onVoirSeance }: { rafraichir?:
                                     {item.type === 'cours' && (
                                         <span className="type-badge" style={{ '--t': typeDe(item.data).couleur } as React.CSSProperties}>
                                             {typeDe(item.data).court}
+                                        </span>
+                                    )}
+                                    {item.type === 'cours' && natureDe(item.data) && (
+                                        <span className="nature-badge" style={{ '--t': natureDe(item.data)!.couleur } as React.CSSProperties} title={natureDe(item.data)!.libelle}>
+                                            {natureDe(item.data)!.court}
                                         </span>
                                     )}
                                     {item.type === 'cours' ? nomModule(item.data.titre) : item.data.titre}

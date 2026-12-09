@@ -16,6 +16,7 @@ import Veille from './Veille'
 import NutritionCoach from './NutritionCoach'
 import MuscuView from './MuscuView'
 import { QuestionsTD, SuiviTD } from './AvancementTD'
+import SaeReste from './SaeReste'
 import CoursView from './CoursView'
 import AssistantIA from './AssistantIA'
 import EnregistrementAction from './Enregistrement'
@@ -137,6 +138,8 @@ function App() {
                         <EtudesPlanner version={version} onPlanifie={() => setVersion((v) => v + 1)} />
 
                         <SuiviTD />
+
+                        <SaeReste />
 
                         <Repliable cle="agenda.notifications" className="card" titre="🔔 Notifications" resume={etat === 'actif' ? '✅ activées' : undefined}>
                             {etat === 'chargement' && <p className="muted">Vérification…</p>}
