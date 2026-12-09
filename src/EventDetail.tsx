@@ -2,6 +2,7 @@
 import type { Cours, Priorite, Statut, Tache } from './api'
 import { codeModule, detailsCours, natureDe, nomModule, typeDe } from './coursType'
 import SaeReste from './SaeReste'
+import EvalsCours from './EvalsCours'
 import { lireBloc } from './etudes'
 import { emettre } from './evenements'
 import { itemRevision } from './revision'
@@ -252,6 +253,8 @@ export default function EventDetail({ item, jour, maintenant, onFermer, onModifi
                         )}
                     </tbody>
                 </table>
+
+                {item.type === 'cours' && <EvalsCours cours={item.data} />}
 
                 {nature?.cle === 'sae' && item.type === 'cours' && <SaeReste titreCours={item.data.titre} compact />}
 

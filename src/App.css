@@ -2127,3 +2127,52 @@
   .sem2 .sem-journee { background: linear-gradient(180deg, rgba(129, 140, 248, 0.17), rgba(168, 85, 247, 0.1)); }
   .sem2 .sem-jour .sem-ev { box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--ev) 60%, transparent); }
 }
+
+/* ⏳ Séances restantes avant l'éval (détail d'un cours) */
+.ev-evals {
+  margin-top: 14px;
+}
+.ev-eval {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  --e: #6366f1;
+  background: color-mix(in srgb, var(--e) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--e) 28%, transparent);
+}
+.ev-eval.proche {
+  --e: #f59e0b;
+}
+.ev-eval.urgent {
+  --e: #ef4444;
+}
+.ev-eval-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 12px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, var(--e), color-mix(in srgb, var(--e) 70%, #000));
+}
+.ev-eval b {
+  display: block;
+  font-size: 14px;
+}
+.ev-eval small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ds-texte2, #64748b);
+}
+.ev-evals-charge {
+  margin-top: 12px;
+  font-size: 13px;
+}
