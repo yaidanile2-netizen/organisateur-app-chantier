@@ -1122,7 +1122,7 @@ function xcTop(s,re){const out=[];let d=0,cur='';for(let i=0;i<s.length;i++){con
   if(!d){const m=s.slice(i).match(re);if(m&&m.index===0){out.push(cur,m[0]);cur='';i+=m[0].length-1;continue;}}cur+=c;}out.push(cur);return out;}
 function xcNu(t){t=t.trim();if(/^\(.*\)$/.test(t)&&xcTop(t.slice(1,-1),/^[()]/).length===1)t=t.slice(1,-1).trim();return t;}
 function xcSeg(t,box){const p=xcTop(t,/^ \/ /);const f=x=>md(xcRest(x.trim(),box));
-  if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return f(t);}
+  if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return xfFrac(t.trim(),x=>md(xcRest(x,box)));}
 function xcLigne(l){const box=[];let t=xcProt(l,box).trim();if(!t)return '';
   if(/^\s*<b>\s*→/.test(l)){const inner=l.replace(/^\s*<b>\s*→?\s*/,'').replace(/<\/b>\s*$/,'');return '<div class="xc-l xc-res"><span class="xc-fl">→</span>'+xcLigne(inner).replace(/^<div class="xc-l">|<\/div>$/g,'')+'</div>';}
   const parts=xcTop(t,/^\s*(=|≈|≃|⇒)\s*/);let h='';parts.forEach((x,k)=>{h+=k%2?'<span class="xc-op">'+x.trim()+'</span>':'<span class="xc-t">'+xcSeg(x,box)+'</span>';});return '<div class="xc-l">'+h+'</div>';}
@@ -1135,7 +1135,7 @@ const XF_UNIT='(?:\\s(?:[kMmµc]?(?:W|m|s|K|J|Pa|N|g|L|h|°C|kg)(?:[²³⁰-⁹�
 const XF_RHS='(?:'+XF_TOK+'+(?:(?:\\s?[=≈×·+−\\-/]\\s?|\\s(?=\\d{3}\\b))'+XF_TOK+'+)*'+XF_UNIT+'?)';
 const XF_RE=new RegExp('(^|[\\s(:«;])('+XF_SYM+'(?:\u0001\\d+\u0002)*\\s?(?:=|≈)\\s?'+XF_RHS+'(?:\\s?(?:=|≈)\\s?'+XF_RHS+')*)','g');
 function xfFrac(seg,f){if(/ \/ /.test(seg)){const p=xcTop(seg,/^ \/ /);if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return f(seg);}
-  const p=xcTop(seg,/^\//);if(p.length!==3)return f(seg);const L=p[0],R=p[2];const lm=L.match(/(\S+)$/),rm=R.match(/^(\([^()]*\)|\S+)/);if(!lm||!rm)return f(seg);
+  const p=xcTop(seg,/^\//);if(p.length!==3)return f(seg);const L=p[0],R=p[2];let lm=L.match(/(\S+)$/);if(/\)$/.test(L)){let d=0,k=L.length-1;for(;k>=0;k--){if(L[k]===')')d++;else if(L[k]==='('&&!--d)break;}if(k>=0){const w=L.slice(0,k).match(/(\S*)$/);lm=[0,w[1]+L.slice(k)];}}const rm=R.match(/^(\([^()]*\)|\S+)/);if(!lm||!rm)return f(seg);
   const avant=L.slice(0,L.length-lm[1].length);if(/[\d⁰-⁹²³]\s$/.test(avant)||/^\d/.test(rm[1])&&/[a-zA-Z]$/.test(lm[1])&&/\d\s*$/.test(avant))return f(seg);
   return f(avant)+'<span class="xc-fr"><span class="xc-n">'+f(xcNu(lm[1]))+'</span><span class="xc-d">'+f(xcNu(rm[1]))+'</span></span>'+f(R.slice(rm[1].length));}
 function xfForm(F,box){const f=x=>xcRest(x,box);const parts=xcTop(F,/^\s?(=|≈)\s?/);let h='';parts.forEach((x,k)=>{h+=k%2?' <span class="xc-op">'+x.trim()+'</span> ':xfFrac(x.trim(),f);});return '<span class="xf">'+h+'</span>';}
