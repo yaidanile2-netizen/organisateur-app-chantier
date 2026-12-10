@@ -1162,9 +1162,14 @@ html = remplacer(html, "</style>\n", XC_CSS + "</style>\n")
 
 # ---------- 19. Copie du Bureau qui se met à jour toute seule (10/12/2026) ----------
 # « Reviser le DS.html » sur le Bureau : ouvert depuis le PC (file:), il ouvre la version en ligne si internet marche.
-BUREAU_JS = r"""<script>/* Copie du Bureau (10/12/2026) : si internet marche, on ouvre la version en ligne, toujours à jour. Sans internet, cette copie sert de secours. « ?local » pour rester ici. */
-(function(){if(location.protocol!=='file:'||/[?&]local\b/.test(location.search))return;var u='https://organisateur-app-chantier.vercel.app/cours/';var c=window.AbortController?new AbortController():null;var t=setTimeout(function(){c&&c.abort();},3000);
-fetch('https://organisateur-app-chantier.vercel.app/favicon.svg?'+Date.now(),{mode:'no-cors',cache:'no-store',signal:c?c.signal:undefined}).then(function(){clearTimeout(t);location.replace(u);}).catch(function(){});})();</script>
+BUREAU_JS = r"""<script>/* Copie du Bureau (10/12/2026) : si internet marche, on ouvre la version en ligne, toujours à jour. Sinon, cette copie sert de secours,
+   avec un bandeau pour ouvrir la version en ligne à la main. « ?local » pour rester ici. */
+(function(){if(location.protocol!=='file:'||/[?&]local\b/.test(location.search))return;var u='https://organisateur-app-chantier.vercel.app/cours/';var fini=false;
+function bandeau(pourquoi){if(fini)return;fini=true;var go=function(){var b=document.createElement('a');b.href=u;b.textContent='📴 Copie du Bureau (secours) · Ouvrir la version à jour ↗';b.title=pourquoi;
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:99999;background:#4f46e5;color:#fff;font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)';document.body.appendChild(b);};
+  if(document.body)go();else document.addEventListener('DOMContentLoaded',go);}
+var c=window.AbortController?new AbortController():null;var t=setTimeout(function(){c&&c.abort();bandeau('test réseau : trop lent');},8000);
+fetch('https://organisateur-app-chantier.vercel.app/favicon.svg?'+Date.now(),{mode:'no-cors',cache:'no-store',signal:c?c.signal:undefined}).then(function(){clearTimeout(t);fini=true;location.replace(u);}).catch(function(e){clearTimeout(t);bandeau('test réseau : '+(e&&e.message||'erreur'));});})();</script>
 """
 html = html.replace("<head>", "<head>\n" + BUREAU_JS, 1)
 
