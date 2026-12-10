@@ -1160,5 +1160,13 @@ XC_CSS = """.xc{line-height:1.35}.xc-l{display:flex;flex-wrap:wrap;align-items:c
 """
 html = remplacer(html, "</style>\n", XC_CSS + "</style>\n")
 
+# ---------- 19. Copie du Bureau qui se met à jour toute seule (10/12/2026) ----------
+# « Reviser le DS.html » sur le Bureau : ouvert depuis le PC (file:), il ouvre la version en ligne si internet marche.
+BUREAU_JS = r"""<script>/* Copie du Bureau (10/12/2026) : si internet marche, on ouvre la version en ligne, toujours à jour. Sans internet, cette copie sert de secours. « ?local » pour rester ici. */
+(function(){if(location.protocol!=='file:'||/[?&]local\b/.test(location.search))return;var u='https://organisateur-app-chantier.vercel.app/cours/';var c=window.AbortController?new AbortController():null;var t=setTimeout(function(){c&&c.abort();},3000);
+fetch('https://organisateur-app-chantier.vercel.app/favicon.svg?'+Date.now(),{mode:'no-cors',cache:'no-store',signal:c?c.signal:undefined}).then(function(){clearTimeout(t);location.replace(u);}).catch(function(){});})();</script>
+"""
+html = html.replace("<head>", "<head>\n" + BUREAU_JS, 1)
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
