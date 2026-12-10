@@ -1112,7 +1112,8 @@ html = remplacer(html, "</style>\n", SE17_CSS + "</style>\n")
 # ---------- 18. Calculs d'exercice bien affichés (10/12/2026) ----------
 # Demande de Daniel : les calculs des corrigés ne doivent plus être une simple ligne de texte. Chaque ligne de calcul
 # devient une ligne de formule : fractions empilées (pour « a / b » avec espaces), signes = alignés, résultat encadré.
-# Une ligne qui contient $…$ ou $$…$$ est rendue en TeX (KaTeX chargé à la demande). Vaut pour tous les modules,
+# Une ligne qui contient $…$ ou $$…$$ est rendue en TeX (KaTeX chargé à la demande). Dans tout le texte des révisions
+# (leçons, résumés, QCM, méthodes), une formule écrite « h = Nu·λ/D » est aussi affichée en formule (xfTexte dans md). Vaut pour tous les modules,
 # y compris les modules importés (Convection : EXERCICES[].etapes[].calc).
 XC_JS = r"""/* calculs d'exercice bien affichés (10/12/2026) */
 function xcProt(s,box){return s.replace(/\$\$[\s\S]+?\$\$|\$[^$]+?\$|<math[\s\S]*?<\/math>|<su[pb]>[\s\S]*?<\/su[pb]>|<[^>]+>/g,m=>{box.push(m);return '\u0001'+(box.length-1)+'\u0002';});}
@@ -1126,7 +1127,23 @@ function xcLigne(l){const box=[];let t=xcProt(l,box).trim();if(!t)return '';
   if(/^\s*<b>\s*→/.test(l)){const inner=l.replace(/^\s*<b>\s*→?\s*/,'').replace(/<\/b>\s*$/,'');return '<div class="xc-l xc-res"><span class="xc-fl">→</span>'+xcLigne(inner).replace(/^<div class="xc-l">|<\/div>$/g,'')+'</div>';}
   const parts=xcTop(t,/^\s*(=|≈|≃|⇒)\s*/);let h='';parts.forEach((x,k)=>{h+=k%2?'<span class="xc-op">'+x.trim()+'</span>':'<span class="xc-t">'+xcSeg(x,box)+'</span>';});return '<div class="xc-l">'+h+'</div>';}
 function calcHTML(s){s=String(s==null?'':s);if(/\$/.test(s)&&!window.katex&&!KXF)loadKatex().then(()=>render(),()=>{});
-  return '<div class="xc">'+s.split(/<br\s*\/?>|\n/).map(l=>/\$/.test(l)&&window.katex?'<div class="xc-l xc-tex">'+rich(l)+'</div>':xcLigne(l)).join('')+'</div>';}
+  return '<div class="xc">'+s.split(/<br\s*\/?>|\n/).map(l=>/\$/.test(l)&&window.katex?'<div class="xc-l xc-tex">'+rich(l)+'</div>':xcLigne(l)).join('')+'</div>';}/* formules dans le texte (10/12/2026) : « h = Nu·λ/D » est affiché comme une formule (police maths, fractions empilées) */
+const XF_L='A-Za-zΑ-Ωα-ω';
+const XF_SYM='(?:Δ?['+XF_L+'][a-zα-ω₀-₉]{0,3})';
+const XF_TOK='(?:[0-9'+XF_L+'₀-₉⁰-⁹²³⁻⁺′\'∞]|\u0001\\d+\u0002|[(),.\\[\\]])';
+const XF_UNIT='(?:\\s(?:[kMmµc]?(?:W|m|s|K|J|Pa|N|g|L|h|°C|kg)(?:[²³⁰-⁹⁻]+)?(?:[·/][a-zA-Z°]+[²³⁰-⁹⁻]*)*)(?![A-Za-z]))';
+const XF_RHS='(?:'+XF_TOK+'+(?:(?:\\s?[=≈×·+−\\-/]\\s?|\\s(?=\\d{3}\\b))'+XF_TOK+'+)*'+XF_UNIT+'?)';
+const XF_RE=new RegExp('(^|[\\s(:«;])('+XF_SYM+'(?:\u0001\\d+\u0002)*\\s?(?:=|≈)\\s?'+XF_RHS+'(?:\\s?(?:=|≈)\\s?'+XF_RHS+')*)','g');
+function xfFrac(seg,f){if(/ \/ /.test(seg)){const p=xcTop(seg,/^ \/ /);if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return f(seg);}
+  const p=xcTop(seg,/^\//);if(p.length!==3)return f(seg);const L=p[0],R=p[2];const lm=L.match(/(\S+)$/),rm=R.match(/^(\([^()]*\)|\S+)/);if(!lm||!rm)return f(seg);
+  const avant=L.slice(0,L.length-lm[1].length);if(/\d\s$/.test(avant)||/^\d/.test(rm[1])&&/[a-zA-Z]$/.test(lm[1])&&/\d\s*$/.test(avant))return f(seg);
+  return f(avant)+'<span class="xc-fr"><span class="xc-n">'+f(xcNu(lm[1]))+'</span><span class="xc-d">'+f(xcNu(rm[1]))+'</span></span>'+f(R.slice(rm[1].length));}
+function xfForm(F,box){const f=x=>xcRest(x,box);const parts=xcTop(F,/^\s?(=|≈)\s?/);let h='';parts.forEach((x,k)=>{h+=k%2?' <span class="xc-op">'+x.trim()+'</span> ':xfFrac(x.trim(),f);});return '<span class="xf">'+h+'</span>';}
+function xfTexte(s){s=String(s==null?'':s);if(!/[=≈]/.test(s))return s;const box=[];
+  const t=s.replace(/<math[\s\S]*?<\/math>|<su[pb]>[\s\S]*?<\/su[pb]>|<[^>]+>/g,m=>{box.push(m);return /^<su[pb]>/.test(m)?'\u0001'+(box.length-1)+'\u0002':'\u0003'+(box.length-1)+'\u0004';});
+  return t.replace(XF_RE,(m,a,F)=>{let q='';const n=c=>(F.match(new RegExp('\\'+c,'g'))||[]).length;while(/[.,;:]$/.test(F)||(/\)$/.test(F)&&n(')')>n('('))){q=F.slice(-1)+q;F=F.slice(0,-1);}return a+xfForm(F,box)+q;}).replace(/\u0003(\d+)\u0004/g,(_,k)=>box[+k]).replace(/\u0001(\d+)\u0002/g,(_,k)=>box[+k]);}
+/* toute la partie révision : les formules écrites dans le texte passent par le même rendu */
+md=(function(m0){return function(x){return xfTexte(m0(x));};})(md);
 """
 i = html.index("/* exercice déroulé étape par étape")
 html = html[:i] + XC_JS + html[i:]
@@ -1138,6 +1155,8 @@ XC_CSS = """.xc{line-height:1.35}.xc-l{display:flex;flex-wrap:wrap;align-items:c
 .xc-n{border-bottom:1.6px solid currentColor;padding:0 6px 2px}.xc-d{padding:2px 6px 0}
 .xc-res{margin-top:6px;padding:8px 10px;border:0;border-radius:10px;background:var(--green-bg);color:var(--green);font-weight:700}
 .xc-fl{font-weight:800;margin-right:2px}.xc-tex{overflow-x:auto}
+.xf{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:1.06em;white-space:nowrap;display:inline-flex;align-items:center;flex-wrap:wrap;gap:0 1px;vertical-align:middle;max-width:100%}
+.xf .xc-op{margin:0 3px}.xf .xc-fr{font-size:.84em;margin:0 2px}.xf .xc-n{padding:0 3px 1px;border-bottom-width:1.3px}.xf .xc-d{padding:1px 3px 0}
 """
 html = remplacer(html, "</style>\n", XC_CSS + "</style>\n")
 
