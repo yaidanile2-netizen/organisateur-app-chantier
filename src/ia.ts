@@ -65,11 +65,21 @@ export function contexteEcran(ecran: string): string {
 // ---------- Appels ----------
 
 async function poster<T>(chemin: string, corps: unknown): Promise<T> {
-    const res = await fetch(`${BASE_URL}/${chemin}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(corps),
-    })
+    // Réseau qui coupe (wifi de l'IUT, 4G faible) ou serveur qui redémarre : on réessaie 2 fois avant d'abandonner (10/12/2026).
+    let res: Response | null = null
+    for (let essai = 0; ; essai++) {
+        try {
+            res = await fetch(`${BASE_URL}/${chemin}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(corps),
+            })
+            if (res.status < 502 || essai >= 2) break
+        } catch (e) {
+            if (essai >= 2) throw new Error('Pas de connexion au serveur (vérifie ton réseau).', { cause: e })
+        }
+        await new Promise((r) => setTimeout(r, essai ? 5000 : 2000))
+    }
     if (!res.ok) throw new Error(`Le serveur ne répond pas (${res.status}).`)
     const texte = await res.text()
     if (!texte) throw new Error('Réponse vide du serveur.')
