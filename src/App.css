@@ -2180,3 +2180,10 @@
   margin-top: 12px;
   font-size: 13px;
 }
+
+/* Rappels à échéance (10/12/2026) */
+.notes-mode { margin: 0; }
+.notes-liste li.echeance .notes-texte small { font-weight: 600; color: #6366f1; }
+.notes-liste li.echeance.proche .notes-texte small { color: #d97706; }
+.notes-liste li.echeance.jour .notes-texte small,
+.notes-liste li.echeance.retard .notes-texte small { color: #dc2626; }

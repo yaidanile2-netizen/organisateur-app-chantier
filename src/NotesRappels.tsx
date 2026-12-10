@@ -1,12 +1,14 @@
 // Carte « Notes et rappels » (18/11/2026) : notes rapides (synchronisées) et rappels datés (= tâches « #rappel »
 // qui déclenchent une notification). Les rappels créés par l'assistant IA apparaissent aussi ici.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Repliable from './Repliable'
 import { creerTache, getTachesEntre, modifierTache, supprimerTache, tachesEnCache, type Tache } from './api'
 import { MARQUEUR_ETUDE } from './etudes'
 import { ecouter, emettre } from './evenements'
 import { MARQUEUR_RAPPEL, ajouterNote, basculerNote, stockNotes, supprimerNote, type Note } from './notes'
 import { MARQUEUR } from './sport'
+import { MARQUEUR_ECHEANCE, creerEcheance, estEcheance, rythmeEcheance } from './echeances'
+import { definirOuvert } from './repli'
 import { jourIso } from './stockage'
 
 type Onglet = 'rappels' | 'notes'
@@ -15,7 +17,7 @@ const quandF = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeri
 
 /** Un rappel : créé ici (#rappel) ou par l'assistant (source « ia », hors séances et révisions automatiques). */
 export const estRappel = (t: Tache) =>
-    t.statut !== 'annule' && (t.description?.includes(MARQUEUR_RAPPEL) || (t.source === 'ia' && !t.description?.includes(MARQUEUR) && !t.description?.includes(MARQUEUR_ETUDE)))
+    t.statut !== 'annule' && (t.description?.includes(MARQUEUR_RAPPEL) || t.description?.includes(MARQUEUR_ECHEANCE) || (t.source === 'ia' && !t.description?.includes(MARQUEUR) && !t.description?.includes(MARQUEUR_ETUDE)))
 
 function dansUneHeure(): { date: string; heure: string } {
     const d = new Date(Date.now() + 60 * 60000)
@@ -33,6 +35,10 @@ export default function NotesRappels({ version, onChange }: { version: number; o
     const [occupe, setOccupe] = useState(false)
     const [erreur, setErreur] = useState<string | null>(null)
     const [voirPasses, setVoirPasses] = useState(false)
+    // « 🔔 À une heure » (une notification) ou « ⏳ Au plus tard le » (relancé jusqu'à ce que ce soit coché).
+    const [mode, setMode] = useState<'heure' | 'echeance'>('heure')
+    const [limite, setLimite] = useState(() => ({ date: jourIso(new Date(Date.now() + 2 * JOUR)), heure: '' }))
+    const carte = useRef<HTMLDivElement>(null)
 
     const charger = useCallback(async () => {
         // Dernière version connue d'abord (à un jour près), puis la mise à jour.
@@ -55,6 +61,29 @@ export default function NotesRappels({ version, onChange }: { version: number; o
         charger()
     }, [charger, version])
     useEffect(() => ecouter('organisateur:actualiser', () => charger()), [charger])
+    // La notification d'un rappel à échéance ouvre cette carte (?rappels=1 ou message du service worker).
+    useEffect(() => {
+        const ouvrir = () => {
+            definirOuvert('agenda.notes', true)
+            setOnglet('rappels')
+            setTimeout(() => carte.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+        }
+        try {
+            const p = new URLSearchParams(location.search)
+            if (p.get('rappels')) {
+                ouvrir()
+                p.delete('rappels')
+                history.replaceState(null, '', location.pathname + (p.toString() ? `?${p}` : '') + location.hash)
+            }
+        } catch {
+            // adresse illisible : rien à ouvrir
+        }
+        const surMessage = (e: MessageEvent) => {
+            if ((e.data as { type?: string } | null)?.type === 'ouvrir-rappels') ouvrir()
+        }
+        navigator.serviceWorker?.addEventListener('message', surMessage)
+        return () => navigator.serviceWorker?.removeEventListener('message', surMessage)
+    }, [])
     useEffect(() => {
         const maj = () => setNotes(stockNotes.lire().notes)
         const fin = stockNotes.abonner(maj)
@@ -69,6 +98,20 @@ export default function NotesRappels({ version, onChange }: { version: number; o
         if (onglet === 'notes') {
             ajouterNote(t)
             setTexte('')
+            return
+        }
+        if (mode === 'echeance') {
+            setOccupe(true)
+            try {
+                await creerEcheance(t, limite.date, limite.heure || undefined, 'créé depuis « Notes et rappels »')
+                setTexte('')
+                await charger()
+                onChange()
+            } catch (e) {
+                setErreur(e instanceof Error ? e.message : 'Impossible de créer le rappel.')
+            } finally {
+                setOccupe(false)
+            }
             return
         }
         const debut = new Date(`${quand.date}T${quand.heure || '09:00'}`)
@@ -112,12 +155,16 @@ export default function NotesRappels({ version, onChange }: { version: number; o
     }
 
     const maintenant = Date.now()
-    const aVenir = rappels.filter((t) => t.statut !== 'fait' && new Date(t.date_fin || t.date_debut || 0).getTime() >= maintenant - 30 * 60000)
+    // Un rappel à échéance reste « à venir » tant qu'il n'est pas coché, même en retard.
+    const aVenir = rappels
+        .filter((t) => t.statut !== 'fait' && (estEcheance(t) || new Date(t.date_fin || t.date_debut || 0).getTime() >= maintenant - 30 * 60000))
+        .sort((a, b) => (a.date_fin || a.date_debut || '').localeCompare(b.date_fin || b.date_debut || ''))
     const passes = rappels.filter((t) => !aVenir.includes(t)).reverse()
     const notesOuvertes = notes.filter((n) => !n.fait)
     const notesFaites = notes.filter((n) => n.fait)
 
     return (
+        <div ref={carte}>
         <Repliable
             cle="agenda.notes"
             className="card notes"
@@ -148,19 +195,37 @@ export default function NotesRappels({ version, onChange }: { version: number; o
                     aria-label={onglet === 'rappels' ? 'Texte du rappel' : 'Texte de la note'}
                 />
                 {onglet === 'rappels' && (
+                    <div className="segmented notes-mode" role="group" aria-label="Type de rappel">
+                        <button type="button" className={mode === 'heure' ? 'actif' : ''} onClick={() => setMode('heure')}>
+                            🔔 À une heure
+                        </button>
+                        <button type="button" className={mode === 'echeance' ? 'actif' : ''} onClick={() => setMode('echeance')}>
+                            ⏳ Au plus tard le…
+                        </button>
+                    </div>
+                )}
+                {onglet === 'rappels' && mode === 'echeance' && (
+                    <div className="notes-quand">
+                        <input type="date" value={limite.date} min={jourIso(new Date())} onChange={(e) => setLimite((q) => ({ ...q, date: e.target.value }))} aria-label="Date limite" />
+                        <input type="time" value={limite.heure} onChange={(e) => setLimite((q) => ({ ...q, heure: e.target.value }))} aria-label="Heure limite (facultatif)" title="Facultatif : sinon toute la journée" />
+                    </div>
+                )}
+                {onglet === 'rappels' && mode === 'heure' && (
                     <div className="notes-quand">
                         <input type="date" value={quand.date} min={jourIso(new Date())} onChange={(e) => setQuand((q) => ({ ...q, date: e.target.value }))} aria-label="Jour du rappel" />
                         <input type="time" value={quand.heure} onChange={(e) => setQuand((q) => ({ ...q, heure: e.target.value }))} aria-label="Heure du rappel" />
                     </div>
                 )}
                 <button className="btn-primary" type="submit" disabled={!texte.trim() || occupe}>
-                    {occupe ? 'Ajout…' : onglet === 'rappels' ? '＋ Rappel' : '＋ Note'}
+                    {occupe ? 'Ajout…' : onglet === 'rappels' ? (mode === 'echeance' ? '＋ Rappel jusqu’à la date' : '＋ Rappel') : '＋ Note'}
                 </button>
             </form>
             {erreur && <p className="form-error">{erreur}</p>}
             <p className="muted notes-astuce">
                 {onglet === 'rappels'
-                    ? 'Tu reçois une notification un peu avant l’heure (jusqu’à 15 min avant). Tu peux aussi dire à l’assistant : « rappelle-moi demain à 9 h d’appeler la banque ».'
+                    ? mode === 'echeance'
+                        ? 'Je te le rappelle 1 fois par jour à un moment où tu n’as pas cours, puis la veille matin et soir, et le jour J matin, midi et soir, jusqu’à ce que tu le coches. Avec l’assistant : « rappelle-moi de rendre le rapport au plus tard le 12 ».'
+                        : 'Tu reçois une notification un peu avant l’heure (jusqu’à 15 min avant). Tu peux aussi dire à l’assistant : « rappelle-moi demain à 9 h d’appeler la banque ».'
                     : 'Les notes n’ont pas d’heure : une idée, un truc à ne pas oublier. Avec l’assistant : « note que je dois racheter des protéines ».'}
             </p>
 
@@ -170,14 +235,14 @@ export default function NotesRappels({ version, onChange }: { version: number; o
                     {!chargement && aVenir.length === 0 && <p className="muted">Aucun rappel à venir.</p>}
                     <ul className="notes-liste">
                         {aVenir.map((t) => (
-                            <li key={t.id}>
+                            <li key={t.id} className={estEcheance(t) ? `echeance ${rythmeEcheance(t, maintenant).niveau}` : undefined}>
                                 <button className="notes-coche" aria-label="Marquer comme fait" onClick={() => basculerRappel(t)}>
                                     ○
                                 </button>
                                 <span className="notes-texte">
                                     {t.titre.replace(/^🔔\s*/, '')}
                                     <small>
-                                        {t.date_debut ? quandF.format(new Date(t.date_debut)) : 'sans heure'}
+                                        {estEcheance(t) ? `${rythmeEcheance(t, maintenant).niveau === 'retard' ? '' : '⏳ '}${rythmeEcheance(t, maintenant).texte}` : t.date_debut ? quandF.format(new Date(t.date_debut)) : 'sans heure'}
                                         {t.source === 'ia' ? ' · par l’assistant' : ''}
                                     </small>
                                 </span>
@@ -251,5 +316,6 @@ export default function NotesRappels({ version, onChange }: { version: number; o
                 </>
             )}
         </Repliable>
+        </div>
     )
 }

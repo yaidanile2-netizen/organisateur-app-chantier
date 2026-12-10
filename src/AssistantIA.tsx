@@ -2,6 +2,7 @@ import { ajouterNote, demandeDeNote } from './notes'
 import { appliquerProgrammeAnnonce } from './replanifier'
 import { noterProgramme } from './suiviTD'
 import { noterAvancementDit } from './AvancementTD'
+import { creerEcheance, extraireEcheances } from './echeances'
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './assistant.css'
 import { envoyerNutrition, type ReponseNutrition } from './api'
@@ -348,6 +349,23 @@ export default function AssistantIA({ ecran }: { ecran: string }) {
                         }
                     }
                     r.reponse = `${r.reponse}\n\n${bilans.join('\n')}`
+                }
+                // Rappel à échéance (« au plus tard le 12 ») : créé ici, relancé par n8n jusqu'à ce qu'il soit coché.
+                const { texte: sansEcheance, echeances } = extraireEcheances(r.reponse)
+                r.reponse = sansEcheance || (echeances.length ? 'C’est noté.' : sansEcheance)
+                if (echeances.length) {
+                    const bilans: string[] = []
+                    for (const e of echeances) {
+                        try {
+                            await creerEcheance(e.quoi, e.jour, e.heure, 'demandé à l’assistant')
+                            bilans.push(`⏳ ${e.quoi} : au plus tard ${new Date(`${e.jour}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${e.heure ? ` à ${e.heure.replace(':', 'h')}` : ''}. Je te le rappelle chaque jour, puis plus souvent à l’approche, jusqu’à ce que tu le coches.`)
+                        } catch (er) {
+                            bilans.push(`⚠️ ${e.quoi} : ${er instanceof Error ? er.message : 'je n’ai pas pu créer le rappel'}`)
+                        }
+                    }
+                    r.reponse = `${r.reponse}\n\n${bilans.join('\n')}`
+                    if (r.action === 'organiser') r.action = 'aucune'
+                    emettre('organisateur:actualiser', { domaine: 'agenda' })
                 }
                 const nouveaux = memoire.lire().souvenirs.slice(avant)
                 if (nouveaux.length) r.reponse = `${r.reponse}\n\n🧠 Je retiens : ${nouveaux.map((x) => x.texte).join(' · ')}`

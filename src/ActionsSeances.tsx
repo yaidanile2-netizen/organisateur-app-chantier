@@ -88,7 +88,7 @@ function Question({ a, onFini }: { a: ActionSeance; onFini: () => void }) {
     const [titre, setTitre] = useState(() => nettoyer(a.texte))
     const [occupe, setOccupe] = useState(false)
     const [erreur, setErreur] = useState('')
-    async function repondre(choix: 'rappel' | 'programme' | 'ignorer') {
+    async function repondre(choix: 'rappel' | 'programme' | 'echeance' | 'ignorer') {
         setOccupe(true)
         setErreur('')
         try {
@@ -115,6 +115,9 @@ function Question({ a, onFini }: { a: ActionSeance; onFini: () => void }) {
                 </button>
                 <button type="button" className="btn-secondary" disabled={occupe || !titre.trim()} onClick={() => repondre('programme')}>
                     📌 Au programme
+                </button>
+                <button type="button" className="btn-secondary" disabled={occupe || !titre.trim()} onClick={() => repondre('echeance')} title="Relancé chaque jour, puis plus souvent, jusqu’à la date">
+                    ⏳ Jusqu’à cette date
                 </button>
                 <button type="button" className="btn-link" disabled={occupe} onClick={() => repondre('ignorer')}>
                     Ignorer

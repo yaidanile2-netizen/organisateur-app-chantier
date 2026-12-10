@@ -59,7 +59,7 @@ async function reposOuRappel() {
 // Enregistrement des cours (09/12/2026) : n8n envoie aussi un push au début, à la pause et à la fin des cours à
 // enregistrer. On demande lesquels viennent d'être annoncés (8 dernières minutes) et on n'affiche que ceux pas encore vus.
 const SEANCES_URL = 'https://n8n-production-bdf5.up.railway.app/webhook/seances'
-type EvSeance = { cle: string; quoi: string; titre: string; genre?: string; lieu?: string; quand?: string }
+type EvSeance = { cle: string; quoi: string; titre: string; genre?: string; lieu?: string; quand?: string; debut?: string }
 const nomCours = (t: string) => String(t || '').replace(/^MT-(A-)?[RS]\d+\.[A-Z]+\.\d+-/, '').trim()
 
 async function afficherSeance(): Promise<boolean> {
@@ -92,7 +92,33 @@ async function afficherSeance(): Promise<boolean> {
         } as NotificationOptions)
         await noterNotif({ date: new Date().toISOString(), titre: titreA, texte: corpsA })
     }
-    const nouveaux = tous.filter((e) => e.quoi !== 'action')
+    // Rappels à échéance (10/12/2026) : « au plus tard le 12 », relancés jusqu'à ce qu'ils soient cochés.
+    for (const e of tous.filter((x) => x.quoi === 'echeance').slice(0, 3)) {
+        const lim = e.debut ? new Date(e.debut) : null
+        const jour = lim ? lim.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : ''
+        const hh = lim ? lim.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : ''
+        const heure = hh && hh !== '23:59' ? ` avant ${hh.replace(':', 'h')}` : ''
+        const n = Number(e.genre)
+        const titre =
+            e.genre === 'retard' ? `⚠️ En retard : ${e.titre}` : e.genre === 'jour' ? `⏰ Dernier délai aujourd’hui : ${e.titre}` : e.genre === 'veille' ? `⏳ Dernier délai demain : ${e.titre}` : `⏳ ${e.titre}`
+        const corps =
+            e.genre === 'retard'
+                ? `C’était pour ${jour}. Coche-le quand c’est fait, ou change la date.`
+                : e.genre === 'jour'
+                  ? `À faire aujourd’hui${heure}. Coche-le dès que c’est fait.`
+                  : e.genre === 'veille'
+                    ? `À faire au plus tard demain${heure} (${jour}).`
+                    : `À faire au plus tard ${jour}${n ? ` · encore ${n} jours` : ''}. Un petit bout aujourd’hui ?`
+        await self.registration.showNotification(titre, {
+            body: corps,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: `ech-${e.cle.split('|')[1] || e.cle}`,
+            data: { url: '/?rappels=1', ouvrir: 'rappels' },
+        } as NotificationOptions)
+        await noterNotif({ date: new Date().toISOString(), titre, texte: corps })
+    }
+    const nouveaux = tous.filter((e) => e.quoi !== 'action' && e.quoi !== 'echeance')
     if (!nouveaux.length) {
         const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
         pages.forEach((c) => c.postMessage({ type: 'notif' }))
@@ -173,6 +199,7 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
                                         // Enregistrement d'un cours : l'app ouverte affiche la fenêtre sans recharger.
                                         if (data.action) client.postMessage({ type: 'enreg', action: data.action })
                                         if (data.ouvrir === 'notifs') client.postMessage({ type: 'ouvrir-notifs' })
+                                        if (data.ouvrir === 'rappels') client.postMessage({ type: 'ouvrir-rappels' })
                                         await (client as WindowClient).focus()
                                         return
                             }
