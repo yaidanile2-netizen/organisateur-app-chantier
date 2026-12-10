@@ -755,6 +755,12 @@ html.sombre .x-imp.e{color:#fbbf24}
 .x-se-champ{width:100%;box-sizing:border-box;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
 .x-se-min{width:90px;margin-top:0}
 .x-se-groupe{border-left:3px solid var(--accent);padding-left:8px;margin-bottom:10px}.x-se-groupe>.eyebrow{margin:4px 0 6px}
+.xc{line-height:1.35}.xc-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:7px 0;border-top:1px dashed var(--line)}.xc-l:first-child{border-top:0}
+.xc-op{font-weight:700;color:var(--accent)}.xc-t{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px}
+.xc-fr{display:inline-flex;flex-direction:column;align-items:stretch;text-align:center;vertical-align:middle;margin:0 2px}
+.xc-n{border-bottom:1.6px solid currentColor;padding:0 6px 2px}.xc-d{padding:2px 6px 0}
+.xc-res{margin-top:6px;padding:8px 10px;border:0;border-radius:10px;background:var(--green-bg);color:var(--green);font-weight:700}
+.xc-fl{font-weight:800;margin-right:2px}.xc-tex{overflow-x:auto}
 </style>
 <script>/* dans l'Organisateur (cadre) : mise en page compacte */try{if(window.parent!==window)document.documentElement.classList.add('integre');}catch(e){document.documentElement.classList.add('integre');}</script>
 <script>/* mode sombre : appliqué avant l'affichage (même choix que l'app) */
@@ -2545,7 +2551,7 @@ function vExercicesHub(){
   <p class="lead">Les exercices de TD et du DS d’entraînement, corrigés pas à pas : ce qu’on fait, le calcul, et le pourquoi de chaque étape.</p>
   ${triBar('ex')}${exListe()}</div>`;}
 function stepHTML(st,k){return `<div class="exo-step" data-hl="st${k}"><div class="exo-head"><span class="stepnum">${k+1}</span><h3>${md(st.titre)}</h3></div>
-  ${st.faire?`<p class="exo-method">${md(st.faire)}</p>`:''}${st.calc?`<div class="exo-calc">${md(st.calc)}</div>`:''}${st.pourquoi?`<p class="x-why"><b>Pourquoi :</b> ${md(st.pourquoi)}</p>`:''}</div>`;}
+  ${st.faire?`<p class="exo-method">${md(st.faire)}</p>`:''}${st.calc?`<div class="exo-calc">${calcHTML(st.calc)}</div>`:''}${st.pourquoi?`<p class="x-why"><b>Pourquoi :</b> ${md(st.pourquoi)}</p>`:''}</div>`;}
 function vExerciceDetail(id){const e=EXERCICES.find(x=>x.id===id);if(!e)return vExercicesHub();const m=e.meth,ex=m.exemple;
   return `<div class="fade" data-scope><div class="eyebrow">${esc(SBY[e.m].nom)} · ${esc(ex.source||'')}</div><h2 class="disp">${esc(e.titre)}</h2>
   ${m.audio?`<div class="x-lessonbar"><button class="btn sm primary" data-x="sayM" data-m="${m.id}">🔊 Le prof t’explique la méthode</button><span class="small mut">résumé, méthode, avec une question</span></div>`:''}
@@ -2954,6 +2960,19 @@ XA.seNoter=async d=>{const s=(SE.liste||[]).find(x=>x.id===d.id);if(!s)return;co
   const dd={matiere:nom,cle:su?su.cle:undefined,td:a.td||undefined,jusqua:a.exo||0,cours:a.cours_jusqua||undefined,revoir:[]};
   let msg='';try{const O=window.parent!==window&&window.parent.Organisateur;if(O&&O.noterAvancement)msg=O.noterAvancement(dd);else msg=await ORG.noterEnLigne(dd);
     SE.notees[s.id]=1;lsSet('mt2e:seances-notees',SE.notees);toast(msg||'Avancement noté');}catch(e){toast('Impossible de noter : réessaie');}render();};
+/* calculs d'exercice bien affichés (10/12/2026) */
+function xcProt(s,box){return s.replace(/\$\$[\s\S]+?\$\$|\$[^$]+?\$|<math[\s\S]*?<\/math>|<su[pb]>[\s\S]*?<\/su[pb]>|<[^>]+>/g,m=>{box.push(m);return '\u0001'+(box.length-1)+'\u0002';});}
+function xcRest(s,box){return s.replace(/\u0001(\d+)\u0002/g,(_,k)=>box[+k]);}
+function xcTop(s,re){const out=[];let d=0,cur='';for(let i=0;i<s.length;i++){const c=s[i];if(c==='('||c==='[')d++;else if((c===')'||c===']')&&d>0)d--;
+  if(!d){const m=s.slice(i).match(re);if(m&&m.index===0){out.push(cur,m[0]);cur='';i+=m[0].length-1;continue;}}cur+=c;}out.push(cur);return out;}
+function xcNu(t){t=t.trim();if(/^\(.*\)$/.test(t)&&xcTop(t.slice(1,-1),/^[()]/).length===1)t=t.slice(1,-1).trim();return t;}
+function xcSeg(t,box){const p=xcTop(t,/^ \/ /);const f=x=>md(xcRest(x.trim(),box));
+  if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return f(t);}
+function xcLigne(l){const box=[];let t=xcProt(l,box).trim();if(!t)return '';
+  if(/^\s*<b>\s*→/.test(l)){const inner=l.replace(/^\s*<b>\s*→?\s*/,'').replace(/<\/b>\s*$/,'');return '<div class="xc-l xc-res"><span class="xc-fl">→</span>'+xcLigne(inner).replace(/^<div class="xc-l">|<\/div>$/g,'')+'</div>';}
+  const parts=xcTop(t,/^\s*(=|≈|≃|⇒)\s*/);let h='';parts.forEach((x,k)=>{h+=k%2?'<span class="xc-op">'+x.trim()+'</span>':'<span class="xc-t">'+xcSeg(x,box)+'</span>';});return '<div class="xc-l">'+h+'</div>';}
+function calcHTML(s){s=String(s==null?'':s);if(/\$/.test(s)&&!window.katex&&!KXF)loadKatex().then(()=>render(),()=>{});
+  return '<div class="xc">'+s.split(/<br\s*\/?>|\n/).map(l=>/\$/.test(l)&&window.katex?'<div class="xc-l xc-tex">'+rich(l)+'</div>':xcLigne(l)).join('')+'</div>';}
 /* exercice déroulé étape par étape, à faire sur brouillon puis comparer */
 function xExSteps(m,src){const ex=m.exemple;const i=X.pi||0;const n=ex.etapes.length;
   const head=`<section class="card" data-scope><h3>${esc(m.titre)}</h3><p class="small mut">${esc(ex.source||'')}</p><details ${i===0?'open':''}><summary class="small">Énoncé</summary><div style="margin-top:6px">${md(ex.enonce)}</div></details>
@@ -2962,7 +2981,7 @@ function xExSteps(m,src){const ex=m.exemple;const i=X.pi||0;const n=ex.etapes.le
   const s=ex.etapes[i];
   return head+`<section class="card"><div class="eyebrow">Étape ${i+1}/${n}</div><div class="x-q">${md(s.titre)}</div>
    ${!X.prev?`<p class="small mut">Fais-la sur ton brouillon, puis compare.</p><button class="btn primary block" data-x="pRev">Voir la correction</button>`:
-   `${s.faire?`<p class="small">${md(s.faire)}</p>`:''}${s.calc?`<div class="exo-calc">${md(s.calc)}</div>`:''}${s.pourquoi?`<p class="x-why"><b>Pourquoi :</b> ${md(s.pourquoi)}</p>`:''}
+   `${s.faire?`<p class="small">${md(s.faire)}</p>`:''}${s.calc?`<div class="exo-calc">${calcHTML(s.calc)}</div>`:''}${s.pourquoi?`<p class="x-why"><b>Pourquoi :</b> ${md(s.pourquoi)}</p>`:''}
     <div class="x-opts two mt8"><button class="x-opt" data-x="pMark" data-v="1">✓ J’avais juste</button><button class="x-opt" data-x="pMark" data-v="0">✗ À revoir</button></div>`}</section>`;}
 XA.pRev=()=>{X.prev=1;render();};
 XA.pMark=d=>{if(route.v==='td-run'){const t=XTD.find(x=>x.id===route.id);const m=exoById(t.ex);const st=m.exemple.etapes[X.pi||0];if(+d.v)X.pok=(X.pok||0)+1;else xAddReview(st.titre+' ('+m.titre+')',(st.faire||'')+' '+(st.calc||''),t.id);}
