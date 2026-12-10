@@ -1109,5 +1109,37 @@ SE17_CSS = """.x-se-av{list-style:none;margin:8px 0 0;padding:0}.x-se-av li{padd
 """
 html = remplacer(html, "</style>\n", SE17_CSS + "</style>\n")
 
+# ---------- 18. Calculs d'exercice bien affichés (10/12/2026) ----------
+# Demande de Daniel : les calculs des corrigés ne doivent plus être une simple ligne de texte. Chaque ligne de calcul
+# devient une ligne de formule : fractions empilées (pour « a / b » avec espaces), signes = alignés, résultat encadré.
+# Une ligne qui contient $…$ ou $$…$$ est rendue en TeX (KaTeX chargé à la demande). Vaut pour tous les modules,
+# y compris les modules importés (Convection : EXERCICES[].etapes[].calc).
+XC_JS = r"""/* calculs d'exercice bien affichés (10/12/2026) */
+function xcProt(s,box){return s.replace(/\$\$[\s\S]+?\$\$|\$[^$]+?\$|<math[\s\S]*?<\/math>|<su[pb]>[\s\S]*?<\/su[pb]>|<[^>]+>/g,m=>{box.push(m);return '\u0001'+(box.length-1)+'\u0002';});}
+function xcRest(s,box){return s.replace(/\u0001(\d+)\u0002/g,(_,k)=>box[+k]);}
+function xcTop(s,re){const out=[];let d=0,cur='';for(let i=0;i<s.length;i++){const c=s[i];if(c==='('||c==='[')d++;else if((c===')'||c===']')&&d>0)d--;
+  if(!d){const m=s.slice(i).match(re);if(m&&m.index===0){out.push(cur,m[0]);cur='';i+=m[0].length-1;continue;}}cur+=c;}out.push(cur);return out;}
+function xcNu(t){t=t.trim();if(/^\(.*\)$/.test(t)&&xcTop(t.slice(1,-1),/^[()]/).length===1)t=t.slice(1,-1).trim();return t;}
+function xcSeg(t,box){const p=xcTop(t,/^ \/ /);const f=x=>md(xcRest(x.trim(),box));
+  if(p.length===3&&p[0].trim()&&p[2].trim())return '<span class="xc-fr"><span class="xc-n">'+f(xcNu(p[0]))+'</span><span class="xc-d">'+f(xcNu(p[2]))+'</span></span>';return f(t);}
+function xcLigne(l){const box=[];let t=xcProt(l,box).trim();if(!t)return '';
+  if(/^\s*<b>\s*→/.test(l)){const inner=l.replace(/^\s*<b>\s*→?\s*/,'').replace(/<\/b>\s*$/,'');return '<div class="xc-l xc-res"><span class="xc-fl">→</span>'+xcLigne(inner).replace(/^<div class="xc-l">|<\/div>$/g,'')+'</div>';}
+  const parts=xcTop(t,/^\s*(=|≈|≃|⇒)\s*/);let h='';parts.forEach((x,k)=>{h+=k%2?'<span class="xc-op">'+x.trim()+'</span>':'<span class="xc-t">'+xcSeg(x,box)+'</span>';});return '<div class="xc-l">'+h+'</div>';}
+function calcHTML(s){s=String(s==null?'':s);if(/\$/.test(s)&&!window.katex&&!KXF)loadKatex().then(()=>render(),()=>{});
+  return '<div class="xc">'+s.split(/<br\s*\/?>|\n/).map(l=>/\$/.test(l)&&window.katex?'<div class="xc-l xc-tex">'+rich(l)+'</div>':xcLigne(l)).join('')+'</div>';}
+"""
+i = html.index("/* exercice déroulé étape par étape")
+html = html[:i] + XC_JS + html[i:]
+html = remplacer(html, '${st.calc?`<div class="exo-calc">${md(st.calc)}</div>`:\'\'}', '${st.calc?`<div class="exo-calc">${calcHTML(st.calc)}</div>`:\'\'}')
+html = remplacer(html, '${s.calc?`<div class="exo-calc">${md(s.calc)}</div>`:\'\'}', '${s.calc?`<div class="exo-calc">${calcHTML(s.calc)}</div>`:\'\'}')
+XC_CSS = """.xc{line-height:1.35}.xc-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:7px 0;border-top:1px dashed var(--line)}.xc-l:first-child{border-top:0}
+.xc-op{font-weight:700;color:var(--accent)}.xc-t{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px}
+.xc-fr{display:inline-flex;flex-direction:column;align-items:stretch;text-align:center;vertical-align:middle;margin:0 2px}
+.xc-n{border-bottom:1.6px solid currentColor;padding:0 6px 2px}.xc-d{padding:2px 6px 0}
+.xc-res{margin-top:6px;padding:8px 10px;border:0;border-radius:10px;background:var(--green-bg);color:var(--green);font-weight:700}
+.xc-fl{font-weight:800;margin-right:2px}.xc-tex{overflow-x:auto}
+"""
+html = remplacer(html, "</style>\n", XC_CSS + "</style>\n")
+
 dest.write_text(html, encoding='utf-8')
 print(f'{dest} : {len(html.encode())} octets')
